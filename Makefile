@@ -130,7 +130,6 @@ userland_execs:
 	cd ./userland/execs/kill && $(MAKE) all
 	cd ./userland/execs/uptime && $(MAKE) all
 	cd ./userland/execs/help && $(MAKE) all
-	cd ./userland/execs/test && $(MAKE) all
 	cd ./userland/execs/pwd && $(MAKE) all
 	cd ./userland/execs/fileutils && $(MAKE) all
 	cd ./userland/execs/fbtest && $(MAKE) all
@@ -147,7 +146,6 @@ userland_clean:
 	cd ./userland/execs/kill && $(MAKE) clean
 	cd ./userland/execs/uptime && $(MAKE) clean
 	cd ./userland/execs/help && $(MAKE) clean
-	cd ./userland/execs/test && $(MAKE) clean
 	cd ./userland/execs/pwd && $(MAKE) clean
 	cd ./userland/execs/fileutils && $(MAKE) clean
 	cd ./userland/execs/fbtest && $(MAKE) clean
