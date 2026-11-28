@@ -1,3 +1,6 @@
 [submodule "boot/gnu-efi"]
 	path = boot/gnu-efi
 	url = https://github.com/ncroxon/gnu-efi.git
+[submodule "NeoFS"]
+	path = NeoFS
+	url = https://github.com/WilGulf/NeoFS.git

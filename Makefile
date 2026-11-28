@@ -35,6 +35,11 @@ OBJCOPY := x86_64-elf-objcopy
 QEMU ?= qemu-system-x86_64
 QEMUFLAGS ?=
 
+#FS
+NEOFS := NeoFS
+MKFS := $(NEOFS)/output/mkfs.neofs
+FSCOPY := $(NEOFS)/output/copy.neofs
+
 MAKEFILE_DIR := $(dir $(MAKEFILE_PATH))
 
 .PHONY: all run clean kernel_clean mkdir bootloader fonts
@@ -73,32 +78,34 @@ output/BOOTX64.EFI: $(wildcard boot/src/*.c boot/src/*.h) | output
 	cd ./boot && $(MAKE) all
 	cp ./boot/output/BOOTX64.EFI ./output/BOOTX64.EFI
 
-disk_content: userland_execs output/kernel.bin output/disk.img
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=output/kernel.bin trgt=boot/kernel.bin --flags rx
+$(FSCOPY) $(MKFS) &:
+	cd NeoFS && $(MAKE) all
+
+disk_content: $(FSCOPY) userland_execs output/kernel.bin output/disk.img
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=output/kernel.bin trgt=boot/kernel.bin --flags rx
 	
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/configs/boot.cfg trgt=sysro/boot.cfg --flags r
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/configs/nebulo.cfg trgt=boot/nebulo/nebulo.cfg --flags rw
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/configs/boot.cfg trgt=sysro/boot.cfg --flags r
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/configs/nebulo.cfg trgt=boot/nebulo/nebulo.cfg --flags rw
 
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/launch/output/launch.elf trgt=sysro/launch --flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/launch/output/launch.elf trgt=sysro/launch --flags rx
 
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/sh/output/sh.elf 			trgt=execs/sh 		--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/fetch/output/fetch.elf 		trgt=execs/fetch 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/echo/output/echo.elf 		trgt=execs/echo 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/sysinfo/output/sysinfo.elf 	trgt=execs/sysinfo 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/read.elf 	trgt=execs/read 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/running/output/running.elf 	trgt=execs/running 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/kill/output/kill.elf 		trgt=execs/kill 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/test/output/test.elf 		trgt=execs/test 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/rm.elf 	trgt=execs/rm 		--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/crt.elf 	trgt=execs/crt 		--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/list.elf 	trgt=execs/list 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/mkdir.elf 	trgt=execs/mkdir 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/help/output/help.elf 		trgt=execs/help 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/uptime/output/uptime.elf 	trgt=execs/uptime 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/pwd/output/pwd.elf 			trgt=execs/pwd 	 	--flags rx
-	./fstools/copy.neofs --disk output/disk.img --offset 17825792 if=userland/execs/fbtest/output/fbtest.elf 	trgt=execs/fbtest 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/sh/output/sh.elf 			trgt=execs/sh 		--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fetch/output/fetch.elf 	trgt=execs/fetch 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/echo/output/echo.elf 		trgt=execs/echo 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/sysinfo/output/sysinfo.elf trgt=execs/sysinfo 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/read.elf 	trgt=execs/read 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/running/output/running.elf trgt=execs/running 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/kill/output/kill.elf 		trgt=execs/kill 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/rm.elf 	trgt=execs/rm 		--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/crt.elf 	trgt=execs/crt 		--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/list.elf 	trgt=execs/list 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/mkdir.elf trgt=execs/mkdir 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/help/output/help.elf 		trgt=execs/help 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/uptime/output/uptime.elf 	trgt=execs/uptime 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/pwd/output/pwd.elf 		trgt=execs/pwd 	 	--flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fbtest/output/fbtest.elf 	trgt=execs/fbtest 	--flags rx
 
-output/disk.img: output output/BOOTX64.EFI
+output/disk.img: $(MKFS) output output/BOOTX64.EFI
 	dd if=/dev/zero of=output/disk.img bs=1M count=64
 	sgdisk --new=1:2048:+16M --typecode=1:EF00 \
 		--new=2:0:0 --typecode=2:8300 \
@@ -109,7 +116,7 @@ output/disk.img: output output/BOOTX64.EFI
 	mmd -i output/disk.img@@1048576 ::/EFI ::/EFI/BOOT
 	mcopy -i output/disk.img@@1048576 output/BOOTX64.EFI ::/EFI/BOOT/BOOTX64.EFI
 
-	./fstools/mkfs.neofs --disk output/disk.img --offset 17825792 --block_size 4096
+	$(MKFS) --disk output/disk.img --offset 17825792 --block_size 4096
 
 userland_execs:
 	cd ./userland/libs/stdlib && $(MAKE) all
@@ -152,4 +159,7 @@ kernel_clean:
 boot_clean:
 	cd ./boot && $(MAKE) clean
 
-clean: kernel_clean userland_clean boot_clean
+neofs_clean:
+	cd $(NEOFS) && $(MAKE) clean
+
+clean: kernel_clean userland_clean boot_clean neofs_clean
