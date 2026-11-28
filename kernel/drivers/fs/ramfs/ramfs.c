@@ -16,6 +16,9 @@ int ramfs_seek(struct disk *disk, void *descriptor, uint64_t offset, FILE_SEEK_M
 int ramfs_write(struct disk *disk, void *private, uint64_t size, uint64_t nmemb, const char *in);
 int ramfs_remove(struct disk *disk, struct path_part *path);
 int ramfs_close(void *private);
+struct dirent ramfs_readdir(struct disk *disk, void *private);
+int ramfs_create(struct disk *disk, struct path_part *path);
+int ramfs_mkdir(struct disk *disk, struct path_part *path);
 int ramfs_volume_name(void *private, char *name_out, size_t max);
 int ramfs_volume_uuid(void *private, uuid_t *uuid_out);
 
@@ -28,6 +31,9 @@ struct filesystem ramfs = {
     .write = ramfs_write,
     .remove = ramfs_remove,
     .close = ramfs_close,
+    .readdir = ramfs_readdir,
+    .create = ramfs_create,
+    .mkdir = ramfs_mkdir,
     .volume_name = ramfs_volume_name,
     .volume_uuid = ramfs_volume_uuid,
 };
@@ -49,6 +55,7 @@ struct filesystem *ramfs_init() {
     ramfs_root = kzalloc(sizeof(struct ramfs_file));
     strcpy(ramfs_root->name, "root\0");
     ramfs_root->type = RAMFILE_TYPE_DIR;
+    ramfs_root->flags = RAMFS_FLAG_R;
     ramfs_root->privilege_requirement = 6;
     ramfs_root->promise_requirement = PROMISE_FS;
     
@@ -83,6 +90,7 @@ struct ramfs_file *ramfs_create_file(struct path_part *path) {
 
                 strncpy(new_dir->name, path->part, RAMFS_MAX_NAME);
                 new_dir->type = RAMFILE_TYPE_DIR;
+                new_dir->flags = RAMFS_FLAG_R;
                 if (last_sibling) {
                     last_sibling->sibling = new_dir;
                 } else {
@@ -121,6 +129,10 @@ struct ramfs_file *ramfs_create_file(struct path_part *path) {
 }
 
 struct ramfs_file *ramfs_lookup(struct path_part *path) {
+    if (!path || !path->part) {
+        return ramfs_root;
+    }
+
     struct ramfs_file *current = ramfs_root;
     while (path && path->part) {
         if (current->type != RAMFILE_TYPE_DIR) {
@@ -311,10 +323,6 @@ void *ramfs_open(struct disk *disk, struct path_part *path, FILE_MODE mode) {
         if (file->open(file->private) < 0) {
             return (void *)-ERROR_IO;
         }
-    }
-
-    if (file->type != RAMFILE_TYPE_DATA && file->type != RAMFILE_TYPE_FUNCTIONS) {
-        return NULL;
     }
 
     if (mode == FILE_MODE_APPEND) {
@@ -550,4 +558,59 @@ int ramfs_volume_uuid(void *private, uuid_t *uuid_out) {
     (void)private;
     memset(uuid_out, 0, sizeof(uuid_t));
     return 0;
+}
+
+struct dirent ramfs_readdir(struct disk *disk, void *private) {
+    (void)disk;
+
+    struct dirent dirent;
+    memset(&dirent, 0, sizeof(dirent));
+
+    struct ramfs_file_descriptor *desc = (struct ramfs_file_descriptor *)private;
+
+    struct ramfs_file *dir = desc->file;
+    if (!dir || dir->type != RAMFILE_TYPE_DIR) {
+        return dirent;
+    }
+
+    int i = 0;
+    kbool found = false;
+    struct ramfs_file *current = dir->first_child;
+    while (current) {
+        if (i == desc->pos) {
+            found = true;
+            break;
+        }
+
+        current = current->sibling;
+        i++;
+    }
+
+    if (!found) {
+        return dirent;
+    }
+
+    strncpy(dirent.name, current->name, sizeof(dirent.name));
+
+    if (current->type == RAMFILE_TYPE_DIR) {
+        dirent.type = DIRENT_TYPE_DIR;
+    } else {
+        dirent.type = DIRENT_TYPE_FILE;
+    }
+
+    desc->pos++;
+
+    return dirent;
+}
+
+int ramfs_create(struct disk *disk, struct path_part *path) {
+    (void)disk;
+    (void)path;
+    return -ERROR_IO;
+}
+
+int ramfs_mkdir(struct disk *disk, struct path_part *path) {
+    (void)disk;
+    (void)path;
+    return -ERROR_IO;
 }

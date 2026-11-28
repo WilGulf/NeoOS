@@ -26,6 +26,7 @@ enum {
 
 #define RAMFS_FLAG_R 0b001
 #define RAMFS_FLAG_W 0b010
+
 typedef int (*FUNCTION_RAMFILE_OPEN)(void *private);
 typedef int (*FUNCTION_RAMFILE_CLOSE)(void *private);
 typedef int (*FUNCTION_RAMFILE_READ)(void *private, uint64_t offset, uint64_t size, uint64_t nmemb, char *out);

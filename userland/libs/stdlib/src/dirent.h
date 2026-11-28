@@ -5,6 +5,7 @@
 
 typedef unsigned int DIRENT_TYPE;
 enum {
+    DIRENT_TYPE_INVALID,
     DIRENT_TYPE_FILE,
     DIRENT_TYPE_DIR,
     DIRENT_TYPE_EXEC,

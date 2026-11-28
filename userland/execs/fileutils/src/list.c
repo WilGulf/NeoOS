@@ -16,7 +16,7 @@ int main(int argc, char **argv) {
 
     if (fd) {
         struct dirent dirent = readdir(fd);
-        while (dirent.name[0]) {
+        while (dirent.type) {
             if (dirent.type == DIRENT_TYPE_FILE) {
                 printf("\033[0m");
             }
