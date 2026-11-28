@@ -19,7 +19,7 @@ void isr80h_register_commands() {
     isr80h_register_command(SYSTEM_COMMAND5_PUTCHAR, isr80h_command5_putchar);
     isr80h_register_command(SYSTEM_COMMAND6_FB_CLEAR, isr80h_command6_fb_clear);
     isr80h_register_command(SYSTEM_COMMAND7_GET_KEY, isr80h_command7_getkey);
-    isr80h_register_command(SYSTEM_COMMAND8_GET_KEY_EVENT, isr80h_command8_get_key_event);
+    //isr80h_register_command(SYSTEM_COMMAND8_GET_KEY_EVENT, isr80h_command8_get_key_event);
     isr80h_register_command(SYSTEM_COMMAND9_MALLOC, isr80h_command9_malloc);
     isr80h_register_command(SYSTEM_COMMAND10_FREE, isr80h_command10_free);
     isr80h_register_command(SYSTEM_COMMAND11_GET_PROCESS_ARGUMENT, isr80h_command11_get_process_arguments);
