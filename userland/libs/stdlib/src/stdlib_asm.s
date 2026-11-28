@@ -60,15 +60,6 @@ getkey:
     mov rax, 7
     int 0x80
     ret
-    
-global getkey_event:function
-getkey_event:
-    push qword rdi
-    mov rax, 8
-    int 0x80
-    add rsp, 8
-    ret
-
 
 global kmalloc:function
 kmalloc:

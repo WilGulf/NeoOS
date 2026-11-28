@@ -6,16 +6,7 @@
 #include <stddef.h>
 #include <va_list.h>
 
-#define MODIFIER_SHIFT 0B00000001
-#define MODIFIER_CTRL  0B00000010
-#define MODIFIER_ALT   0B00000100
-
 #define MAX_PATH 108
-
-struct key_event {
-    char c;
-    uint8_t modifiers;
-};
 
 typedef unsigned int FILE_STAT_FLAGS;
 
@@ -42,7 +33,6 @@ int vsprintf(char *out, const char *fmt, va_list arg_ptr);
 void putchar(char c);
 int getkey();
 void clear();
-void getkey_event(struct key_event *out);
 
 int fopen(const char *filename, const char *mode);
 void fclose(int fd);

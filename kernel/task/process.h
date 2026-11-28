@@ -22,7 +22,6 @@
 #define PROCESS_H
 
 #include "task.h"
-#include "../drivers/keyboard/keyboard.h"
 
 #include "../include/stdint.h"
 #include "../include/config.h"
@@ -73,12 +72,6 @@ struct process {
 
     void *stack;
     uint32_t size;
-
-    struct keyboard_buffer {
-        struct key_event buffer[KEYBOARD_BUFFER_SIZE];
-        int tail;
-        int head;
-    } keyboard;
 
     struct process_arguments arguments;
 

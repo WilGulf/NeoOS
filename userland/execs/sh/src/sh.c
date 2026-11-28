@@ -48,23 +48,11 @@ int main(int argc, char **argv) {
 
     // MAIN LOOP
     while(1) {
-        struct key_event event = {0, 0};
-        getkey_event(&event);
+        char c = 0x00;
+        c = getkey();
 
-        if (event.c != 0) {
-            if (event.c == 'l') {
-                if (event.modifiers == MODIFIER_CTRL) {
-                    clear();
-                    putchar('\n');
-
-                    print_prompt();
-                    printf("%s", cmd);
-
-                    continue;
-                }
-            }
-
-            if (event.c == KEY_ENTER) {
+        if (c) {
+            if (c == '\n') {
                 *p = '\0';
                 putchar('\n');
                 
@@ -95,15 +83,15 @@ int main(int argc, char **argv) {
                 p = cmd;
                 
                 print_prompt();
-            } else if (event.c == KEY_BACKSPACE) {
+            } else if (c == KEY_BACKSPACE) {
                 if (cmd[0] != 0) {
                     *--p = 0;
-                    putchar(event.c);
+                    putchar(c);
                 }
             } else {
-                *p = event.c;
+                *p = c;
                 p++;
-                putchar(event.c);
+                putchar(c);
             }
         }
     }

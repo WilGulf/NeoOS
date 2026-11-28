@@ -51,31 +51,7 @@ void *isr80h_command7_getkey(struct interrupt_frame *frame) {
     if (res != true) {
         return 0;
     }
-    
-    if (get_input_process() != task_current()->process) {
-        input_dest_process_switch(task_current()->process);
-    }
-    char c = keyboard_pop();
+
+    char c = keyboard_pop(active_keyboard);
     return (void *)(int)c;
-}
-
-void *isr80h_command8_get_key_event(struct interrupt_frame *frame) {
-    int res = check_process_promise(task_current()->process, PROMISE_INPUT);
-    res = check_allowed_with_privilege(task_current()->process, PRIVILEGE_KEYBOARD);
-    if (res != true) {
-        return 0;
-    }
-    
-    if (get_input_process() != task_current()->process) {
-        input_dest_process_switch(task_current()->process);
-    }
-    struct key_event event = keyboard_pop_event();
-
-    struct key_event *out = (struct key_event *)task_get_stack_item(task_current(), 0);
-
-    task_page();
-    *out = event;
-    kernel_page();
-
-    return 0;
 }

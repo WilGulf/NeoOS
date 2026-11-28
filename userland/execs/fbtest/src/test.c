@@ -79,10 +79,9 @@ int main(int argc, char **argv) {
         exit();
     }
 
-    struct key_event event = {0, 0};
     while (1) {
-        getkey_event(&event);
-        if (event.c != 0) {
+        char c = getkey();
+        if (c) {
             break;
         }
     }

@@ -6,6 +6,5 @@ void *isr80h_command4_print(struct interrupt_frame *frame);
 void *isr80h_command5_putchar(struct interrupt_frame *frame);
 void *isr80h_command6_fb_clear(struct interrupt_frame *frame);
 void *isr80h_command7_getkey(struct interrupt_frame *frame);
-void *isr80h_command8_get_key_event(struct interrupt_frame *frame);
 
 #endif
