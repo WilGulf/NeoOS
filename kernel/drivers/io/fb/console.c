@@ -1,13 +1,12 @@
 #include "fb.h"
 #include "color.h"
+
 #include "../graphics/graphics.h"
 
 #include "../../../include/status.h"
 #include "../../../include/stdint.h"
 #include "../../../include/util.h"
-
-struct fb_pixel curr_fg;
-struct fb_pixel curr_bg;
+#include "../../../memory/kheap.h"
 
 int cols = 0;
 int rows = 0;
@@ -15,9 +14,31 @@ int rows = 0;
 int pos_x = 0;
 int pos_y = 0;
 
+kbool cursor_enabled = true;
+kbool cursor_visible = true;
+
+struct fb_pixel curr_fg;
+struct fb_pixel curr_bg;
+
 uint32_t font_h = 0;
 
+struct console_cell {
+    char c;
+    struct fb_pixel fg;
+    struct fb_pixel bg;
+    kbool dirty;
+};
+
+struct console_cell *console_buffer = NULL;
+int console_buffer_size = 0;
+
+void console_cursor_tick(void);
+
 int console_init(void) {
+    if (console_buffer) {
+        kfree(console_buffer);
+    }
+
     uint32_t res_h = get_resolution_height();
     uint32_t res_w = get_resolution_width();
 
@@ -34,22 +55,94 @@ int console_init(void) {
     curr_fg = color_white;
     curr_bg = color_black;
 
+    console_buffer_size = cols * rows;
+    console_buffer = kzalloc(sizeof(struct console_cell) * console_buffer_size);
+    if (!console_buffer) {
+        return -ERROR_NO_MEM;
+    }
+    
+    for (int i = 0; i < console_buffer_size; i++) {
+        struct console_cell *cell = &console_buffer[i];
+        cell->c = ' ';
+        cell->fg = color_white;
+        cell->bg = color_black;
+    }
+    
     return 0;
 }
 
+void console_refresh(void) {    
+    for (int i = 0; i < console_buffer_size; i++) {
+        struct console_cell *cell = &console_buffer[i];
+        if (cell->dirty) {
+            fb_write_cell(cell->c, i % cols, i / cols, false, cell->fg, cell->bg);
+            cell->dirty = false;
+        }
+    }
+
+    graphics_refresh();
+}
+
+void console_cursor_tick(void) {
+    if (!cursor_enabled) {
+        return;
+    }
+
+    if (cursor_visible) {
+        struct console_cell *cell = &console_buffer[pos_y * cols + pos_x];
+        fb_write_cell(cell->c, pos_x, pos_y, true, cell->fg, cell->bg);
+    } else {
+        fb_write_cell('_', pos_x, pos_y, true, curr_fg, curr_bg);
+    }
+
+    cursor_visible = !cursor_visible;
+}
+
 void console_clear(kbool refresh) {
-    graphics_reset_framebuffer();
-    
+    for (int i = 0; i < console_buffer_size; i++) {
+        struct console_cell *cell = &console_buffer[i];
+        if (cell->c != ' ') {
+            cell->dirty = true;
+        }
+        cell->c = ' ';
+    }
+
+    pos_x = 0;
+    pos_y = 0;
+
     if (refresh) {
-        graphics_refresh();
+        console_refresh();
     }
 }
 
 void console_scroll(kbool refresh) {
-    graphics_scroll(font_h);
-    
+    for (int y = 1; y < rows; y++) {
+        for (int x = 0; x < cols; x++) {
+            struct console_cell *scell = &console_buffer[y * cols + x];
+            struct console_cell *tcell = &console_buffer[(y - 1) * cols + x];
+            if (scell->c != tcell->c) {
+                tcell->dirty = true;
+            }
+
+            tcell->c = scell->c;
+            tcell->fg = scell->fg;
+            tcell->bg = scell->bg;
+        }
+    }
+
+    for (int x = 0; x < cols; x++) {
+        struct console_cell *cell = &console_buffer[(rows - 1) * cols + x];
+        if (cell->c != ' ') {
+            cell->dirty = true;
+        }
+
+        cell->c = ' ';
+        cell->fg = curr_fg;
+        cell->bg = curr_bg;
+    }
+
     if (refresh) {
-        graphics_refresh();
+        console_refresh();
     }
 }
 
@@ -64,19 +157,24 @@ void console_new_line(kbool refresh) {
 }
 
 void console_backspace(kbool refresh) {
-    pos_x--;
-    fb_write_cell(' ', pos_x, pos_y, false, curr_fg, curr_bg);
-
-    if (pos_x < 0) {
-        if (pos_y > 0) {
-            pos_y--;
+    if (pos_x == 0) {
+        if (pos_y == 0) {
+            return;
         }
-        
-        pos_x = 0;
+    }
+
+    pos_x--;
+    
+    struct console_cell *cell = &console_buffer[pos_y * cols + pos_x];
+    cell->c = ' ';
+    cell->dirty = true;
+
+    if (pos_x == 0) {
+        pos_y--;
     }
 
     if (refresh) {
-        graphics_refresh();
+        console_refresh();
     }
 }
 
@@ -91,7 +189,14 @@ void console_putc(char c, kbool refresh) {
         return;
     }
 
-    fb_write_cell(c, pos_x++, pos_y, false, curr_fg, curr_bg);
+    struct console_cell *cell = &console_buffer[pos_y * cols + pos_x];
+    cell->c = c;
+    cell->fg = curr_fg;
+    cell->bg = curr_bg;
+    cell->dirty = true;
+
+    pos_x++;
+
     if (pos_x >= cols) {
         console_scroll(false);
         pos_y++;
@@ -99,7 +204,7 @@ void console_putc(char c, kbool refresh) {
     }
 
     if (refresh) {
-        graphics_refresh();
+        console_refresh();
     }
 }
 
@@ -200,11 +305,11 @@ void process_esc(uint8_t *params, int n, char type) {
 
         case 'H': {
             if (!n) {
-                //fb_move_cursor(0);
+                pos_x = 0;
+                pos_y = 0;
             } else if (n >= 2) {
-                //uint16_t y = params[0] * 80;
-                //uint16_t x = params[1];
-                //fb_move_cursor(y + x);
+                pos_y = params[0] * cols;
+                pos_x = params[1];
             }
 
             break;
@@ -306,7 +411,7 @@ int console_writer(char *buf) {
         }
     }
 
-    graphics_refresh();
+    console_refresh();
 
     return 0;
 }

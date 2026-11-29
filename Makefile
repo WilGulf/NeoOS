@@ -45,7 +45,7 @@ MAKEFILE_DIR := $(dir $(MAKEFILE_PATH))
 
 .PHONY: all run clean kernel_clean mkdir bootloader fonts
 
-all: output/disk.img disk_content
+all: output/disk.img
 
 debug: output/kernel.elf
 
@@ -103,7 +103,7 @@ disk_content: $(MKDIR) $(FSCOPY) userland_execs output/kernel.bin output/disk.im
 	$(MKDIR)  --disk output/disk.img --offset 17825792 --trgt execs --flags r--r--r-- --priv 313
 	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/login/output/login.elf 		--trgt=execs/login 		--flags rwxr--r-- --priv 113
 	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/sh/output/sh.elf 			--trgt=execs/sh 		--flags rwxr-xr-x --priv 113
-	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/fetch/output/fetch.elf 		--trgt=execs/fetch 		--flags rwxr-xr-- --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/fetch/output/fetch.elf 		--trgt=execs/fetch 		--flags rwxr-xr-x --priv 113
 	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/echo/output/echo.elf 		--trgt=execs/echo 		--flags rwxr-xr-x --priv 113
 	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/sysinfo/output/sysinfo.elf 	--trgt=execs/sysinfo 	--flags rwxr-xr-x --priv 113
 	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/fileutils/output/read.elf 	--trgt=execs/read 		--flags rwxr-xr-x --priv 113
@@ -130,6 +130,8 @@ output/disk.img: $(MKFS) output output/BOOTX64.EFI
 	mcopy -i output/disk.img@@1048576 output/BOOTX64.EFI ::/EFI/BOOT/BOOTX64.EFI
 
 	$(MKFS) --disk output/disk.img --offset 17825792 --block_size 4096
+
+	$(MAKE) disk_content
 
 userland_execs:
 	cd ./userland/libs/stdlib && $(MAKE) all

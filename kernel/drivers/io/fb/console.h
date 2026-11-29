@@ -11,5 +11,6 @@ void console_scroll(kbool refresh);
 void console_backspace(kbool refresh);
 void console_putc(char c, kbool refresh);
 int console_writer(char *buf);
+void console_cursor_tick(void);
 
 #endif
