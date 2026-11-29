@@ -14,6 +14,7 @@
 #define PRIVILEGE_EXEC_SYSRO 0 
 
 kbool check_allowed_with_privilege(struct process *process, uint8_t privilege);
+void privilege_insufficient(struct process *process);
 
 struct interrupt_frame;
 

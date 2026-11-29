@@ -158,5 +158,9 @@ void *kpzalloc(size_t size) {
 }
 
 void kfree(void *ptr) {
-
+    if (!ptr) {
+        return;
+    }
+    
+    multiheap_free(kernel_multiheap, ptr);
 }

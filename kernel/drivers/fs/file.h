@@ -36,10 +36,11 @@ enum {
 
 typedef unsigned int FILE_MODE;
 enum {
+    FILE_MODE_INVALID,
     FILE_MODE_READ,
     FILE_MODE_WRITE,
+    FILE_MODE_READWRITE,
     FILE_MODE_APPEND,
-    FILE_MODE_INVALID
 };
 
 typedef unsigned int FILE_TYPE;
@@ -87,6 +88,10 @@ typedef int (*FS_CREATE_FUNCTION)(struct disk *disk, struct path_part *path);
 typedef int (*FS_MKDIR_FUNCTION)(struct disk *disk, struct path_part *path);
 typedef int (*FS_VOLUME_NAME_FUNCTION)(void *private, char *name_out, size_t max);
 typedef int (*FS_VOLUME_UUID_FUNCTION)(void *private, uuid_t *uuid_out);
+typedef int (*FS_FILE_REQUIRED_PRIVILEGE)(struct disk *disk, struct path_part *path, uint8_t *privilege_out);
+typedef int (*FS_FILE_SET_REQUIRED_PRIVILEGE)(struct disk *disk, struct path_part *path, uint8_t privilege);
+typedef int (*FS_FILE_REQUIRED_PROMISES)(struct disk *disk, struct path_part *path, uint64_t *promises_out);
+typedef int (*FS_FILE_SET_REQUIRED_PROMISES)(struct disk *disk, struct path_part *path, uint64_t promises);
 
 struct filesystem {
     FS_RESOLVE_FUNCTION resolve;
@@ -103,11 +108,15 @@ struct filesystem {
     FS_VOLUME_NAME_FUNCTION volume_name;
     FS_VOLUME_UUID_FUNCTION volume_uuid;
 
+    FS_FILE_REQUIRED_PRIVILEGE file_required_privilege;
+    FS_FILE_SET_REQUIRED_PRIVILEGE file_set_required_privilege;
+    FS_FILE_REQUIRED_PROMISES file_required_promises;
+    FS_FILE_SET_REQUIRED_PROMISES file_set_required_promises;
+
     char name[20];
 };
 
-struct file_descriptor {
-    int index;
+struct file_descriptor_file {
     struct filesystem *filesystem;
 
     void *private;
@@ -115,10 +124,17 @@ struct file_descriptor {
     struct disk *disk;
 };
 
+struct file_descriptor {
+    int index;
+    kbool can_close;
+    struct file_descriptor_file *open_file;
+};
+
 void fs_init();
 void dev_init();
 
 int fopen(const char *filename, const char *mode_str, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
+int faddfd(struct file_descriptor_file *fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 int fseek(int fd, int offset, FILE_SEEK_MODE whence, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 int fread(void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 int fstat(int fd, struct file_stat *stat, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
@@ -127,6 +143,11 @@ int fclose(int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS
 char *fgets(char *str, int size, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 int create(const char *filename);
 int mkdir(const char *filename);
+
+int fgetpriv(const char *filename, uint8_t *privilege_out);
+int fsetpriv(const char *filename, uint8_t privilege);
+int fgetprom(const char *filename, uint64_t *promises_out);
+int fsetprom(const char *filename, uint64_t promises);
 
 int remove(const char *filename);
 

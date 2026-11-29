@@ -187,7 +187,7 @@ void multiheap_free(struct multiheap *multiheap, void *ptr) {
         size_t ending_block = starting_block + total_blocks;
 
         for (size_t i = starting_block; i < ending_block; i++) {
-            void *virtual_address_for_block = (void *)((uintptr_t)ptr) + (i * HEAP_BLOCK_SIZE);
+            void *virtual_address_for_block = (void *)((uintptr_t)ptr) + ((i - starting_block) * HEAP_BLOCK_SIZE);
             void *data_phys_addr = paging_get_physical_address(paging_current_descriptor(), virtual_address_for_block);
 
             multiheap_free(multiheap, data_phys_addr);
@@ -201,7 +201,7 @@ void multiheap_free(struct multiheap *multiheap, void *ptr) {
 
 void multiheap_free_heap(struct multiheap *multiheap) {
     struct multiheap_single_heap *current = multiheap->first_multiheap;
-    while (current->next != 0) {
+    while (current) {
         struct multiheap_single_heap *next = current->next;
         if (!(current->flags & MULTIHEAP_HEAP_FLAG_EXTERNALLY_OWNED)) {
             heap_free(multiheap->starting_heap, current->heap);

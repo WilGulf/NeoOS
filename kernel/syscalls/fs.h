@@ -14,4 +14,7 @@ void *isr80h_command28_readdir(struct interrupt_frame *frame);
 void *isr80h_command31_create(struct interrupt_frame *frame);
 void *isr80h_command32_mkdir(struct interrupt_frame *frame);
 
+void *isr80h_command33_fsetpriv(struct interrupt_frame *frame);
+void *isr80h_command34_fsetprom(struct interrupt_frame *frame);
+
 #endif

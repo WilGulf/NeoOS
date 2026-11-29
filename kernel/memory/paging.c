@@ -170,14 +170,15 @@ int paging_map(struct paging_descriptor *desc, void *virt, void *phys, int flags
     struct paging_descriptor_entry *pt_entries = (struct paging_descriptor_entry *)((uintptr_t)(pd_entry->address) << 12);
 
     struct paging_descriptor_entry *pt_entry = &pt_entries[pt_index];
-    if (!paging_null_entry(pt_entry)) {
-        paging_invalidate_tlb_entry(virt);
-    }
     pt_entry->address = ((uintptr_t)phys) >> 12;
     pt_entry->present = (flags & PAGING_IS_PRESENT) ? 1 : 0;
     pt_entry->read_write = (flags & PAGING_IS_WRITEABLE) ? 1 : 0;
     pt_entry->user_supervisor = (flags & PAGING_ACCESS_FROM_ALL) ? 1 : 0;
-
+    
+    if (!paging_null_entry(pt_entry)) {
+        paging_invalidate_tlb_entry(virt);
+    }
+    
     return 0;
 }
 
@@ -265,7 +266,7 @@ struct paging_descriptor_entry *paging_get(struct paging_descriptor *desc, void 
     }
 
     struct paging_descriptor_entry *pdpt_entry = &pdpt_entries[pdpt_index];
-    if (paging_null_entry(pdpt_entries)) {
+    if (paging_null_entry(pdpt_entry)) {
         return NULL;
     }
 

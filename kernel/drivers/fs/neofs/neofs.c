@@ -28,6 +28,10 @@ struct meta_block {
 
     uint8_t is_dir;
     uint8_t flags;
+
+    uint8_t required_privilege;
+    uint64_t required_promises;
+
     uint64_t size;
 
     uint64_t start;
@@ -90,6 +94,11 @@ int neofs_mkdir(struct disk *disk, struct path_part *path);
 int neofs_volume_name(void *private, char *name_out, size_t max);
 int neofs_volume_uuid(void *private, uuid_t *uuid_out);
 
+int neofs_get_required_privilege(struct disk *disk, struct path_part *path, uint8_t *privilege_out);
+int neofs_set_required_privilege(struct disk *disk, struct path_part *path, uint8_t privilege);
+int neofs_get_required_promises(struct disk *disk, struct path_part *path, uint64_t *promises_out);
+int neofs_set_required_promises(struct disk *disk, struct path_part *path, uint64_t promises);
+
 struct filesystem neofs = {
     .resolve = neofs_resolve,
     .open = neofs_open,
@@ -104,6 +113,10 @@ struct filesystem neofs = {
     .mkdir = neofs_mkdir,
     .volume_name = neofs_volume_name,
     .volume_uuid = neofs_volume_uuid,
+    .file_required_privilege = neofs_get_required_privilege,
+    .file_set_required_privilege = neofs_set_required_privilege,
+    .file_required_promises = neofs_get_required_promises,
+    .file_set_required_promises = neofs_set_required_promises,
 };
 
 int read_file(uint64_t file_meta_block_n, void *out, struct disk *disk);
@@ -642,6 +655,92 @@ static int neofs_get_path_meta_block(struct path_part *path_part, kbool allow_cr
 out:
     return res;
 }
+
+int neofs_get_required_privilege(struct disk *disk, struct path_part *path, uint8_t *privilege_out) {
+    int res = 0;
+
+    int meta_block_n = neofs_get_path_meta_block(path, false, disk);
+    if (meta_block_n < 0) {
+        res = -ERROR_IO;
+        goto out;
+    }
+
+    struct meta_block meta_block;
+    if (get_meta_block(meta_block_n, &meta_block, disk) < 0) {
+        res = -1;
+        goto out;
+    }
+
+    *privilege_out = meta_block.required_privilege;
+
+out:
+    return res;
+}
+
+int neofs_set_required_privilege(struct disk *disk, struct path_part *path, uint8_t privilege) {
+    int res = 0;
+
+    int meta_block_n = neofs_get_path_meta_block(path, false, disk);
+    if (meta_block_n < 0) {
+        res = -ERROR_IO;
+        goto out;
+    }
+
+    struct meta_block meta_block;
+    if (get_meta_block(meta_block_n, &meta_block, disk) < 0) {
+        res = -1;
+        goto out;
+    }
+
+    meta_block.required_privilege = privilege;
+    neofs_write_block(disk, meta_block_n, sizeof(meta_block), &meta_block);
+
+out:
+    return res;
+}
+
+int neofs_get_required_promises(struct disk *disk, struct path_part *path, uint64_t *promises_out) {
+    int res = 0;
+
+    int meta_block_n = neofs_get_path_meta_block(path, false, disk);
+    if (meta_block_n < 0) {
+        res = -ERROR_IO;
+        goto out;
+    }
+
+    struct meta_block meta_block;
+    if (get_meta_block(meta_block_n, &meta_block, disk) < 0) {
+        res = -1;
+        goto out;
+    }
+
+    *promises_out = meta_block.required_promises;
+
+out:
+    return res;
+}
+
+int neofs_set_required_promises(struct disk *disk, struct path_part *path, uint64_t promises) {
+    int res = 0;
+
+    int meta_block_n = neofs_get_path_meta_block(path, false, disk);
+    if (meta_block_n < 0) {
+        res = -ERROR_IO;
+        goto out;
+    }
+
+    struct meta_block meta_block;
+    if (get_meta_block(meta_block_n, &meta_block, disk) < 0) {
+        res = -1;
+        goto out;
+    }
+
+    meta_block.required_promises = promises;
+    neofs_write_block(disk, meta_block_n, sizeof(meta_block), &meta_block);
+
+out:
+    return res;
+}
    
 int neofs_seek(struct disk *disk, void *private, uint64_t offset, FILE_SEEK_MODE seek_mode) {
     int res = 0;
@@ -684,7 +783,7 @@ void *neofs_open(struct disk *disk, struct path_part *path, FILE_MODE mode) {
     int err_code;
     struct neofs_file_descriptor *descriptor = 0;
     
-    int meta_block_n = neofs_get_path_meta_block(path, mode == FILE_MODE_WRITE, disk);
+    int meta_block_n = neofs_get_path_meta_block(path, (mode == FILE_MODE_WRITE || mode == FILE_MODE_READWRITE), disk);
     if (meta_block_n < 0) {
         err_code = -ERROR_IO;
         goto err_out;
@@ -730,7 +829,7 @@ int neofs_read(struct disk *disk, void *descriptor, uint64_t size, uint64_t nmem
     struct neofs_file_descriptor *desc = descriptor;
     struct neofs_private *private = disk->fs_private;
 
-    if (desc->mode != FILE_MODE_READ) {
+    if (desc->mode != FILE_MODE_READ && desc->mode != FILE_MODE_READWRITE) {
         return -ERROR_INVALID_ARG;
     }
 
@@ -824,7 +923,7 @@ int neofs_write(struct disk *disk, void *descriptor, uint64_t size, uint64_t nme
     uint64_t total = size * nmemb;
 
     struct neofs_file_descriptor *desc = descriptor;
-    if (!(desc->mode == FILE_MODE_WRITE | desc->mode == FILE_MODE_APPEND)) {
+    if (!(desc->mode == FILE_MODE_WRITE | desc->mode == FILE_MODE_APPEND | desc->mode == FILE_MODE_READWRITE)) {
         return -ERROR_INVALID_ARG;
     }
     

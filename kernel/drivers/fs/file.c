@@ -66,6 +66,10 @@ void fs_init() {
 static int file_free_descriptor(struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS], struct file_descriptor *desc) {
     for (int i = 0; i < MAX_FILE_DESCRIPTORS; i++) {
         if (file_descriptors[i] == desc) {
+            if (desc->open_file && desc->can_close) {
+                kfree(desc->open_file);
+            }
+
             kfree(desc);
             file_descriptors[i] = NULL;
             return 0;
@@ -121,6 +125,8 @@ FILE_MODE file_get_mode_by_string(const char *str) {
 
     if (strncmp(str, "r", 1) == 0) {
         mode = FILE_MODE_READ;
+    } else if (strncmp(str, "w+", 2) == 0) {
+        mode = FILE_MODE_READWRITE;
     } else if (strncmp(str, "w", 1) == 0) {
         mode = FILE_MODE_WRITE;
     } else if (strncmp(str, "a", 1) == 0) {
@@ -136,6 +142,7 @@ int fopen(const char *filename, const char *mode_str, struct file_descriptor *fi
     FILE_MODE mode = FILE_MODE_INVALID;
     void *descriptor_private_data = 0;
     struct file_descriptor *desc = 0;
+    struct file_descriptor_file *desc_of = kzalloc(sizeof(struct file_descriptor_file));
 
     struct path_root *root_path = parse_path(filename, NULL);
     if (!root_path) {
@@ -161,6 +168,10 @@ int fopen(const char *filename, const char *mode_str, struct file_descriptor *fi
     }
 
     descriptor_private_data = disk->filesystem->open(disk, root_path->first, mode);
+    if (!descriptor_private_data) {
+        goto out;
+    }
+
     if (ISERR(descriptor_private_data)) {
         res = ERROR_I(descriptor_private_data);
         descriptor_private_data = NULL;
@@ -172,9 +183,11 @@ int fopen(const char *filename, const char *mode_str, struct file_descriptor *fi
         goto out;
     }
 
-    desc->filesystem = disk->filesystem;
-    desc->private = descriptor_private_data;
-    desc->disk = disk;
+    desc_of->filesystem = disk->filesystem;
+    desc_of->private = descriptor_private_data;
+    desc_of->disk = disk;
+    desc->open_file = desc_of;
+    desc->can_close = true;
     res = desc->index;
 
 out:
@@ -188,7 +201,38 @@ out:
             disk->filesystem->close(descriptor_private_data);
             descriptor_private_data = NULL;
         }
+
+        if (desc_of) {
+            kfree(desc_of);
+            desc_of = NULL;
+        }
         
+        if (desc) {
+            file_free_descriptor(file_descriptors, desc);
+            desc = NULL;
+        }
+
+        return 0;
+    }
+
+    return res;
+}
+
+int faddfd(struct file_descriptor_file *fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
+    int res = 0;
+    struct file_descriptor *desc = 0;
+
+    res = file_new_descriptor(file_descriptors, &desc);
+    if (res < 0) {
+        goto out;
+    }
+
+    desc->open_file = fd;
+    desc->can_close = false;
+    res = desc->index;
+
+out:
+    if (res < 0) {
         if (desc) {
             file_free_descriptor(file_descriptors, desc);
             desc = NULL;
@@ -208,7 +252,7 @@ int fseek(int fd, int offset, FILE_SEEK_MODE whence, struct file_descriptor *fil
         goto out;
     }
 
-    res = desc->filesystem->seek(desc->disk, desc->private, offset, whence);
+    res = desc->open_file->filesystem->seek(desc->open_file->disk, desc->open_file->private, offset, whence);
 out:
     return res;
 }
@@ -226,7 +270,7 @@ int fread(void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descript
         goto out;
     }
 
-    res = desc->filesystem->read(desc->disk, desc->private, size, nmemb, (char *)ptr);
+    res = desc->open_file->filesystem->read(desc->open_file->disk, desc->open_file->private, size, nmemb, (char *)ptr);
 out:
     return res;
 }
@@ -239,7 +283,7 @@ int fstat(int fd, struct file_stat *stat, struct file_descriptor *file_descripto
         goto out;
     }
 
-    res = desc->filesystem->stat(desc->disk, desc->private, stat);
+    res = desc->open_file->filesystem->stat(desc->open_file->disk, desc->open_file->private, stat);
 out:
     return res;
 }
@@ -257,7 +301,7 @@ int fwrite(const void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_d
         goto out;
     }
 
-    res = desc->filesystem->write(desc->disk, desc->private, size, nmemb, ptr);
+    res = desc->open_file->filesystem->write(desc->open_file->disk, desc->open_file->private, size, nmemb, ptr);
 
 out:
     return res;
@@ -299,10 +343,12 @@ int fclose(int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS
         goto out;
     }
 
-    res = desc->filesystem->close(desc->private);
-    if (res == ALL_OK) {
-        file_free_descriptor(file_descriptors, desc);
+    if (desc->can_close) {
+        res = desc->open_file->filesystem->close(desc->open_file->private);
+        desc->open_file->private = NULL;
     }
+
+    file_free_descriptor(file_descriptors, desc);
 out:
     return res;
 }
@@ -317,7 +363,7 @@ struct dirent readdir(int fd, struct file_descriptor *file_descriptors[MAX_FILE_
         return dirent;
     }
 
-    dirent = desc->filesystem->readdir(desc->disk, desc->private);
+    dirent = desc->open_file->filesystem->readdir(desc->open_file->disk, desc->open_file->private);
     return dirent;
 }
 
@@ -400,6 +446,114 @@ int mkdir(const char *filename) {
     }
     
     disk->filesystem->mkdir(disk, root_path->first);
+
+    path_parser_free(root_path);
+    return 0;
+}
+
+int fgetpriv(const char *filename, uint8_t *privilege_out) {
+    struct disk *disk = NULL;
+
+    struct path_root *root_path = parse_path(filename, NULL);
+    if (!root_path) {
+        return -ERROR_INVALID_ARG;
+    }
+
+    if (!root_path->first) {
+        return -ERROR_INVALID_ARG;
+    }
+
+    disk = disk_get(root_path->drive_id);
+    if (!disk) {
+        return -ERROR_IO;
+    }
+
+    if (!disk->filesystem) {
+        return -ERROR_IO;
+    }
+    
+    disk->filesystem->file_required_privilege(disk, root_path->first, privilege_out);
+
+    path_parser_free(root_path);
+    return 0;
+}
+
+int fsetpriv(const char *filename, uint8_t privilege) {
+    struct disk *disk = NULL;
+
+    struct path_root *root_path = parse_path(filename, NULL);
+    if (!root_path) {
+        return -ERROR_INVALID_ARG;
+    }
+
+    if (!root_path->first) {
+        return -ERROR_INVALID_ARG;
+    }
+
+    disk = disk_get(root_path->drive_id);
+    if (!disk) {
+        return -ERROR_IO;
+    }
+
+    if (!disk->filesystem) {
+        return -ERROR_IO;
+    }
+    
+    disk->filesystem->file_set_required_privilege(disk, root_path->first, privilege);
+
+    path_parser_free(root_path);
+    return 0;
+}
+
+int fgetprom(const char *filename, uint64_t *promises_out) {
+    struct disk *disk = NULL;
+
+    struct path_root *root_path = parse_path(filename, NULL);
+    if (!root_path) {
+        return -ERROR_INVALID_ARG;
+    }
+
+    if (!root_path->first) {
+        return -ERROR_INVALID_ARG;
+    }
+
+    disk = disk_get(root_path->drive_id);
+    if (!disk) {
+        return -ERROR_IO;
+    }
+
+    if (!disk->filesystem) {
+        return -ERROR_IO;
+    }
+    
+    disk->filesystem->file_required_promises(disk, root_path->first, promises_out);
+
+    path_parser_free(root_path);
+    return 0;
+}
+
+int fsetprom(const char *filename, uint64_t promises) {
+    struct disk *disk = NULL;
+
+    struct path_root *root_path = parse_path(filename, NULL);
+    if (!root_path) {
+        return -ERROR_INVALID_ARG;
+    }
+
+    if (!root_path->first) {
+        return -ERROR_INVALID_ARG;
+    }
+
+    disk = disk_get(root_path->drive_id);
+    if (!disk) {
+        return -ERROR_IO;
+    }
+
+    if (!disk->filesystem) {
+        return -ERROR_IO;
+    }
+    
+    disk->filesystem->file_set_required_promises(disk, root_path->first, promises);
 
     path_parser_free(root_path);
     return 0;

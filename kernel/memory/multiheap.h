@@ -18,6 +18,7 @@ struct multiheap_single_heap {
 };
 
 enum {
+    MULTIHEAP_FLAG_INVALID,
     MULTIHEAP_FLAG_IS_READY,
 };
 

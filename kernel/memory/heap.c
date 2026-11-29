@@ -94,7 +94,7 @@ static int heap_get_entry_type(HEAP_BLOCK_TABLE_ENTRY entry) {
 }
 
 kbool heap_is_address_within_heap(struct heap *heap, void *addr) {
-    return (addr >= heap->saddr && addr <= heap->eaddr);
+    return (addr >= heap->saddr && addr < heap->eaddr);
 }
 
 void heap_callbacks_set(struct heap *heap, HEAP_BLOCK_ALLOCATED_CALLBACK_FUNCTION allocated_function, HEAP_BLOCK_FREE_CALLBACK_FUNCTION free_function) {

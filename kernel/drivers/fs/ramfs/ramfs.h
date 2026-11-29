@@ -38,7 +38,7 @@ struct ramfs_file {
 
     uint8_t flags; //RWX
     uint8_t privilege_requirement; //LEVELS 0..8
-    uint8_t promise_requirement; //EG PROMISE_FB
+    uint64_t promise_requirement; //EG PROMISE_FB
 
     struct ramfs_file *first_child;
     struct ramfs_file *sibling;

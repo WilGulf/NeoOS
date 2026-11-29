@@ -10,7 +10,8 @@
 #include "../include/stdint.h"
 #include "../task/process.h"
 
-kbool check_process_promise(struct process *process, uint32_t promise);
+kbool check_process_promise(struct process *process, uint64_t promise);
+void promise_broken(struct process *process);
 
 struct interrupt_frame;
 

@@ -75,7 +75,7 @@ struct process {
 
     struct process_arguments arguments;
 
-    uint32_t promises;
+    uint64_t promises;
     kbool declared;
 
     uint8_t privilege;

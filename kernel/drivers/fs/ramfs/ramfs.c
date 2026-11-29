@@ -22,6 +22,11 @@ int ramfs_mkdir(struct disk *disk, struct path_part *path);
 int ramfs_volume_name(void *private, char *name_out, size_t max);
 int ramfs_volume_uuid(void *private, uuid_t *uuid_out);
 
+int ramfs_get_file_privilege(struct disk *disk, struct path_part *path, uint8_t *privilege_out);
+int ramfs_set_file_privilege(struct disk *disk, struct path_part *path, uint8_t privilege);
+int ramfs_get_file_promise_needs(struct disk *disk, struct path_part *path, uint64_t *promises_out);
+int ramfs_set_file_promise_needs(struct disk *disk, struct path_part *path, uint64_t promises);
+
 struct filesystem ramfs = {
     .resolve = ramfs_resolve,
     .open = ramfs_open,
@@ -36,6 +41,10 @@ struct filesystem ramfs = {
     .mkdir = ramfs_mkdir,
     .volume_name = ramfs_volume_name,
     .volume_uuid = ramfs_volume_uuid,
+    .file_required_privilege = ramfs_get_file_privilege,
+    .file_set_required_privilege = ramfs_set_file_privilege,
+    .file_required_promises = ramfs_get_file_promise_needs,
+    .file_set_required_promises = ramfs_set_file_promise_needs,
 };
 
 struct ramfs_file_descriptor {
@@ -306,6 +315,54 @@ void *kernel_get_data_ramfile_data(const char *path, size_t *size_out) {
     return NULL;
 }
 
+int ramfs_get_file_privilege(struct disk *disk, struct path_part *path, uint8_t *privilege_out) {
+    (void)disk;
+
+    struct ramfs_file *file = ramfs_lookup(path);
+    if (!file) {
+        return -ERROR_IO;
+    }
+
+    *privilege_out = file->privilege_requirement;
+    return 0;
+}
+
+int ramfs_set_file_privilege(struct disk *disk, struct path_part *path, uint8_t privilege) {
+    (void)disk;
+
+    struct ramfs_file *file = ramfs_lookup(path);
+    if (!file) {
+        return -ERROR_IO;
+    }
+
+    file->privilege_requirement = privilege;
+    return 0;
+}
+
+int ramfs_get_file_promise_needs(struct disk *disk, struct path_part *path, uint64_t *promises_out) {
+    (void)disk;
+
+    struct ramfs_file *file = ramfs_lookup(path);
+    if (!file) {
+        return -ERROR_IO;
+    }
+
+    *promises_out = file->promise_requirement;
+    return 0;
+}
+
+int ramfs_set_file_promise_needs(struct disk *disk, struct path_part *path, uint64_t promises) {
+    (void)disk;
+
+    struct ramfs_file *file = ramfs_lookup(path);
+    if (!file) {
+        return -ERROR_IO;
+    }
+
+    file->promise_requirement = promises;
+    return 0;
+}
+
 static int ramfs_free_file_descriptor(struct ramfs_file_descriptor *descriptor) {
     kfree(descriptor);
     return 0;
@@ -329,10 +386,10 @@ void *ramfs_open(struct disk *disk, struct path_part *path, FILE_MODE mode) {
         return NULL;
     }
 
-    if (mode == FILE_MODE_READ && !(file->flags & RAMFS_FLAG_R)) {
+    if ((mode == FILE_MODE_READ | mode == FILE_MODE_READWRITE) && !(file->flags & RAMFS_FLAG_R)) {
         return NULL;
     }
-    if (mode == FILE_MODE_WRITE && !(file->flags & RAMFS_FLAG_W)) {
+    if ((mode == FILE_MODE_WRITE | mode == FILE_MODE_READWRITE) && !(file->flags & RAMFS_FLAG_W)) {
         return NULL;
     }
 
@@ -351,7 +408,7 @@ void *ramfs_open(struct disk *disk, struct path_part *path, FILE_MODE mode) {
 int ramfs_read(struct disk *disk, void *descriptor, uint64_t size, uint64_t nmemb, char *out_ptr) {
     (void)disk;
     struct ramfs_file_descriptor *desc = (struct ramfs_file_descriptor *)descriptor;
-    if (desc->mode != FILE_MODE_READ) {
+    if (desc->mode != FILE_MODE_READ && desc->mode != FILE_MODE_READWRITE) {
         return -ERROR_IO;
     }
     
@@ -448,7 +505,7 @@ int ramfs_seek(struct disk *disk, void *descriptor, uint64_t offset, FILE_SEEK_M
 int ramfs_write(struct disk *disk, void *descriptor, uint64_t size, uint64_t nmemb, const char *in) {
     (void)disk;
     struct ramfs_file_descriptor *desc = (struct ramfs_file_descriptor *)descriptor;
-    if (desc->mode != FILE_MODE_WRITE && desc->mode != FILE_MODE_APPEND) {
+    if (desc->mode != FILE_MODE_WRITE && desc->mode != FILE_MODE_APPEND && desc->mode != FILE_MODE_READWRITE) {
         return -ERROR_IO;
     }
     

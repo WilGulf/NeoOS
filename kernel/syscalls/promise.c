@@ -7,10 +7,10 @@
 
 #include "../drivers/io/io.h"
 
-kbool check_process_promise(struct process *process, uint32_t promise) {
+kbool check_process_promise(struct process *process, uint64_t promise) {
     if (!(process->promises & promise)) {
-        kprintf("Promise broken\n");
-        kprintf("Promise Terminated\n");
+        klogf("Promise broken\n");
+        klogf("Promise Terminated\n");
         process_terminate(process);
         task_next();
         return 0;
@@ -19,8 +19,19 @@ kbool check_process_promise(struct process *process, uint32_t promise) {
     return 1;
 }
 
+void promise_broken(struct process *process) {
+    if (!process) {
+        return;
+    }
+    
+    klogf("Promise broken\n");
+    klogf("Promise Terminated\n");
+    process_terminate(process);
+    task_next();
+}
+
 void *isr80h_command1_promise(struct interrupt_frame *frame) {    
-    uint32_t promise = (uint32_t)task_get_stack_item(task_current(), 0);
+    uint64_t promise = (uint64_t)task_get_stack_item(task_current(), 0);
     
     if (task_current()->process->declared) {
         process_terminate(task_current()->process);

@@ -19,6 +19,7 @@ int strcmp(char *str1, char *str2);
 int strncmp(char *str1, char *str2, int max);
 int istrncmp(const char* s1, const char* s2, int n);
 char *strchr(const char *str, int c);
+char *strrchr(const char *str, int c);
 char *strstr(const char *str1, const char *str2);
 
 kbool char_is_digit(char c);

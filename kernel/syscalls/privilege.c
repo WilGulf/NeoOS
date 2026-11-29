@@ -9,14 +9,25 @@
 
 kbool check_allowed_with_privilege(struct process *process, uint8_t privilege) {
     if (process->privilege > privilege) {
-        kprintf("Process privilege not sufficient\n");
-        kprintf("Process Terminated\n");
+        klogf("Process privilege not sufficient\n");
+        klogf("Process Terminated\n");
         process_terminate(process);
         task_next();
         return 0;
     }
     
     return 1;
+}
+
+void privilege_insufficient(struct process *process) {
+    if (!process) {
+        return;
+    }
+
+    klogf("Process privilege not sufficient\n");
+    klogf("Process Terminated\n");
+    process_terminate(process);
+    task_next();
 }
 
 void *isr80h_command2_drop_privilege(struct interrupt_frame *frame) {

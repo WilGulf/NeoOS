@@ -12,7 +12,7 @@ OBJECTS := kernel/loader.o kernel/kmain.o kernel/kernel.o kernel/panic.o \
 	kernel/drivers/disk/disk.o kernel/drivers/disk/disk_streamer.o kernel/drivers/disk/gpt.o \
 	kernel/drivers/fs/file.o kernel/drivers/fs/path_parser.o \
 	kernel/drivers/fs/neofs/neofs.o kernel/drivers/fs/ramfs/ramfs.o \
-	kernel/syscalls/isr80h.o kernel/syscalls/io.o kernel/syscalls/heap.o kernel/syscalls/process.o kernel/syscalls/promise.o kernel/syscalls/privilege.o kernel/syscalls/kernel.o kernel/syscalls/fs.o kernel/syscalls/timer.o \
+	kernel/syscalls/isr80h.o kernel/syscalls/io.o kernel/syscalls/heap.o kernel/syscalls/process.o kernel/syscalls/promise.o kernel/syscalls/privilege.o kernel/syscalls/kernel.o kernel/syscalls/fs.o kernel/syscalls/timer.o kernel/syscalls/memory.o \
 	kernel/drivers/io/graphics/graphics.o
 
 #C compiler

@@ -42,4 +42,6 @@ void isr80h_register_commands() {
     isr80h_register_command(SYSTEM_COMMAND30_GET_CWD, isr80h_command30_cwd);
     isr80h_register_command(SYSTEM_COMMAND31_CREATE, isr80h_command31_create);
     isr80h_register_command(SYSTEM_COMMAND32_MKDIR, isr80h_command32_mkdir);
+    isr80h_register_command(SYSTEM_COMMAND33_FSETPRIV, isr80h_command33_fsetpriv);
+    isr80h_register_command(SYSTEM_COMMAND34_FSETPROM, isr80h_command34_fsetprom);
 }
