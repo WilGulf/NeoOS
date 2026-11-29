@@ -61,16 +61,16 @@ getkey:
     int 0x80
     ret
 
-global kmalloc:function
-kmalloc:
+global malloc:function
+malloc:
     push qword rdi
     mov rax, 9
     int 0x80
     add rsp, 8
     ret
 
-global kfree:function
-kfree:
+global free:function
+free:
     push qword rdi
     mov rax, 10
     int 0x80
@@ -87,34 +87,18 @@ process_get_arguments:
 
 global system_run:function
 system_run:
-    push qword rdi
-    mov rax, 12
-    int 0x80
-    add rsp, 8
-    ret
-
-global system_run_as:function
-system_run_as:
     push qword rsi
     push qword rdi
-    mov rax, 13
+    mov rax, 12
     int 0x80
     add rsp, 16
     ret
 
 global fork_run:function
 fork_run:
-    push qword rdi
-    mov rax, 14
-    int 0x80
-    add rsp, 8
-    ret
-
-global fork_run_as:function
-fork_run_as:
     push qword rsi
     push qword rdi
-    mov rax, 15
+    mov rax, 14
     int 0x80
     add rsp, 16
     ret
@@ -250,19 +234,29 @@ mkdir:
     add rsp, 8
     ret
 
-global mmap:function
-mmap:
-    push qword rdx
+global fsetpriv:function
+fsetpriv:
     push qword rsi
     push qword rdi
     mov rax, 33
-    add rsp, 24
+    int 0x80
+    add rsp, 16
     ret
 
-global munmap:function
-munmap:
+global fsetprom:function
+fsetprom:
     push qword rsi
     push qword rdi
     mov rax, 34
+    int 0x80
+    add rsp, 16
+    ret
+
+global chmod:function
+chmod:
+    push qword rsi
+    push qword rdi
+    mov rax, 35
+    int 0x80
     add rsp, 16
     ret

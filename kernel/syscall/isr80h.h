@@ -37,6 +37,7 @@ enum SystemCommands {
     SYSTEM_COMMAND32_MKDIR,
     SYSTEM_COMMAND33_FSETPRIV,
     SYSTEM_COMMAND34_FSETPROM,
+    SYSTEM_COMMAND35_CHMOD,
 };
 
 void isr80h_register_commands(); 

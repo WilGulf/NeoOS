@@ -3,18 +3,8 @@
 #include "string.h"
 #include "stdbool.h"
 
-int fork_run(struct command_argument *arguments);
-int fork_run_as(struct command_argument *arguments, uint8_t privilege);
-int system_run(struct command_argument *arguments);
-int system_run_as(struct command_argument *arguments, uint8_t privilege);
-
-void *malloc(size_t size) {
-    return kmalloc(size);
-}
-
-void free(void *ptr) {
-    return kfree(ptr);
-}
+int system_run(struct command_argument *arguments, struct process_credentials *credentials);
+int fork_run(struct command_argument *arguments, struct process_credentials *credentials);
 
 struct command_argument *parse_command(const char *command, int max) {
     struct command_argument *root_command = 0;
@@ -66,22 +56,12 @@ struct command_argument *command_to_arguments(const char *command) {
     return root_command_argument;
 }
 
-int system(const char *command) {
+int system(const char *command, struct process_credentials *credentials) {
     struct command_argument *root_command_argument = command_to_arguments(command);
-    return system_run(root_command_argument);
+    return system_run(root_command_argument, credentials);
 }
 
-int system_as(const char *command, uint8_t privilege) {
+int fork(const char *command, struct process_credentials *credentials) {
     struct command_argument *root_command_argument = command_to_arguments(command);
-    return system_run_as(root_command_argument, privilege);
-}
-
-int fork(const char *command) {
-    struct command_argument *root_command_argument = command_to_arguments(command);
-    return fork_run(root_command_argument);
-}
-
-int fork_as(const char *command, uint8_t privilege) {
-    struct command_argument *root_command_argument = command_to_arguments(command);
-    return fork_run_as(root_command_argument, privilege);
+    return fork_run(root_command_argument, credentials);
 }

@@ -1,9 +1,11 @@
-#include "stdlib.h"
-#include "stdio.h"
-#include "va_list.h"
+#include <stdlib.h>
+#include <stdio.h>
+#include <dirent.h>
+#include <string.h>
+#include <va_list.h>
 
 void declarations(void) {
-    promise(PROMISE_EXEC | PROMISE_FB);
+    promise(PROMISE_EXEC | PROMISE_FB | PROMISE_FS);
 }
 
 int logf(const char *fmt, ...) {
@@ -33,7 +35,41 @@ int logf(const char *fmt, ...) {
 
 int main(int argc, char **argv) {
     logf("BOOTING\n");
-    drop_privilege(2);
-    fork_as("@:/execs/sh", 3);
+
+    chmod("@:/", 0111);
+    fsetpriv("@:/", "311");
+
+    drop_privilege(1);
+
+    char services_path[] = "@:/sys/services";
+
+    int services = fopen(services_path, "r");
+    if (!services) {
+        logf("Failed to open service list\n");
+    }
+
+    struct dirent dirent = readdir(services);
+    while (dirent.type) {
+        char full_path[MAX_PATH];
+        snprintf(full_path, sizeof(full_path), "%s/%s", services_path, dirent.name);
+
+        int service = fopen(full_path, "r");
+        logf("2\n");
+        if (!service) {
+            logf("Failed to open %s\n", full_path);
+            dirent = readdir(services);
+            continue;
+        }
+
+        char line[256];
+        while (fgets(line, sizeof(line), service)) {
+            if (strncmp(line, "exec=", 5) == 0) {
+                fork(line + 5, NULL);
+            }
+        }
+        
+        dirent = readdir(services);
+    }
+
     while (1) {}
 }

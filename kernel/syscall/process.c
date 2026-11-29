@@ -1,6 +1,7 @@
 #include "process.h"
 #include "promise.h"
 #include "privilege.h"
+#include "fs.h"
 
 #include "../include/config.h"
 #include "../include/status.h"
@@ -27,11 +28,7 @@ void *isr80h_command11_get_process_arguments(struct interrupt_frame *frame) {
 }
 
 void *isr80h_command12_system(struct interrupt_frame *frame) {
-    int res = check_process_promise(task_current()->process, PROMISE_EXEC);
-    res = check_allowed_with_privilege(task_current()->process, PRIVILEGE_EXEC_EXECS);
-    if (res != true) {
-        return 0;
-    }
+    check_process_promise(task_current()->process, PROMISE_EXEC);
 
     struct task *calling_task = task_current();
     struct command_argument *arguments = task_virtual_address_to_physical(task_current(), task_get_stack_item(task_current(), 0));
@@ -39,18 +36,56 @@ void *isr80h_command12_system(struct interrupt_frame *frame) {
         return ERROR(-ERROR_INVALID_ARG);
     }
 
+    struct process_credentials *credentials = task_virtual_address_to_physical(task_current(), task_get_stack_item(task_current(), 1));
+    if (!credentials) {
+        struct process_credentials new;
+        new.privilege = task_current()->process->privilege;
+        new.uid = task_current()->process->uid;
+        new.gid = task_current()->process->gid;
+        credentials = &new;
+    }
+
+    if (credentials->privilege < task_current()->process->privilege) {
+        privilege_insufficient(task_current()->process);
+    }
+    
+    if (
+        credentials->gid != task_current()->process->gid ||
+        credentials->uid != task_current()->process->uid
+    ) {
+        if (task_current()->process->privilege > 1) {
+            privilege_insufficient(task_current()->process);
+        }
+    }
+
     struct command_argument *root_command_argument = &arguments[0];
     const char *program_name = root_command_argument->argument;
 
-    if (strncmp(program_name, "0:/sysro", 8) == 0) {
-        check_allowed_with_privilege(task_current()->process, PRIVILEGE_EXEC_SYSRO);
+    char path[MAX_PATH];
+    if (get_full_path(task_current()->process->cwd, program_name, path, sizeof(path)) < 0) {
+        return NULL;
     }
 
-    char path[MAX_PATH];
-    strncpy(path, program_name, sizeof(path));
+    struct file_stat stat;
+    if (vfstat(path, &stat) < 0) {
+        return NULL;
+    }
+
+    if (!can_execute(stat.mode, stat.uid, stat.gid, task_current()->process)) {
+        return NULL;
+    }
+
+    char privilege[4];
+    if (fgetpriv(path, privilege) < 0) {
+        return NULL;
+    }
+
+    if (task_current()->process->privilege > (privilege[2] - '0')) {
+        privilege_insufficient(task_current()->process);
+    }
 
     struct process *process = 0;
-    res = process_load_switch(path, &process);
+    int res = process_load_switch(path, &process);
     if (res < 0) {
         return ERROR(res);
     }
@@ -62,7 +97,9 @@ void *isr80h_command12_system(struct interrupt_frame *frame) {
         return ERROR(res);
     }
 
-    process->privilege = calling_task->process->privilege;
+    process->privilege = credentials->privilege;
+    process->uid = credentials->uid;
+    process->gid = credentials->gid;
 
     task_list_remove(calling_task);
     process->task->parent = calling_task;
@@ -73,29 +110,63 @@ void *isr80h_command12_system(struct interrupt_frame *frame) {
 }
 
 void *isr80h_command14_fork(struct interrupt_frame *frame) {
-    int res = check_process_promise(task_current()->process, PROMISE_EXEC);
-    res = check_allowed_with_privilege(task_current()->process, PRIVILEGE_EXEC_EXECS);
-    if (res != true) {
-        return 0;
-    }
+    check_process_promise(task_current()->process, PROMISE_EXEC);
 
     struct command_argument *arguments = task_virtual_address_to_physical(task_current(), task_get_stack_item(task_current(), 0));
     if (!arguments || !strlen(arguments[0].argument)) {
         return ERROR(-ERROR_INVALID_ARG);
     }
 
+    struct process_credentials *credentials = task_virtual_address_to_physical(task_current(), task_get_stack_item(task_current(), 1));
+    if (!credentials) {
+        struct process_credentials new;
+        new.privilege = task_current()->process->privilege;
+        new.uid = task_current()->process->uid;
+        new.gid = task_current()->process->gid;
+        credentials = &new;
+    }
+
+    if (credentials->privilege < task_current()->process->privilege) {
+        privilege_insufficient(task_current()->process);
+    }
+    
+    if (
+        credentials->gid != task_current()->process->gid ||
+        credentials->uid != task_current()->process->uid
+    ) {
+        if (task_current()->process->privilege > 1) {
+            privilege_insufficient(task_current()->process);
+        }
+    }
+
     struct command_argument *root_command_argument = &arguments[0];
     const char *program_name = root_command_argument->argument;
 
-    if (strncmp(program_name, "0:/sysro", 8) == 0) {
-        check_allowed_with_privilege(task_current()->process, PRIVILEGE_EXEC_SYSRO);
+    char path[MAX_PATH];
+    if (get_full_path(task_current()->process->cwd, program_name, path, sizeof(path)) < 0) {
+        return NULL;
     }
 
-    char path[MAX_PATH];
-    strncpy(path, program_name, sizeof(path));
+    struct file_stat stat;
+    if (vfstat(path, &stat) < 0) {
+        return NULL;
+    }
+
+    if (!can_execute(stat.mode, stat.uid, stat.gid, task_current()->process)) {
+        return NULL;
+    }
+
+    char privilege[4];
+    if (fgetpriv(path, privilege) < 0) {
+        return NULL;
+    }
+
+    if (task_current()->process->privilege > (privilege[2] - '0')) {
+        privilege_insufficient(task_current()->process);
+    }
 
     struct process *process = 0;
-    res = process_load_switch(path, &process);
+    int res = process_load_switch(path, &process);
     if (res < 0) {
         return ERROR(res);
     }
@@ -107,7 +178,11 @@ void *isr80h_command14_fork(struct interrupt_frame *frame) {
         return ERROR(res);
     }
 
-    process->privilege = task_current()->process->privilege;
+    process->privilege = credentials->privilege;
+    process->uid = credentials->uid;
+    process->gid = credentials->gid;
+
+    res = process->id;
     
     if (!task_current()->process->first_child) {
         task_current()->process->first_child = process;
@@ -123,7 +198,7 @@ void *isr80h_command14_fork(struct interrupt_frame *frame) {
     task_switch(process->task);
     task_return(&process->task->registers);
 
-    return 0;
+    return (void *)res;
 }
 
 void *isr80h_command16_get_processes(struct interrupt_frame *frame) {
@@ -153,7 +228,6 @@ void *isr80h_command16_get_processes(struct interrupt_frame *frame) {
 
 void *isr80h_command17_terminate_process(struct interrupt_frame *frame) {
     check_process_promise(task_current()->process, PROMISE_KILL);
-    check_allowed_with_privilege(task_current()->process, PRIVILEGE_KILL);
 
     uint16_t id = (uint16_t)task_get_stack_item(task_current(), 0);
     struct process *process = process_get(id);
@@ -184,10 +258,6 @@ void *isr80h_command29_chwd(struct interrupt_frame *frame) {
     char clean_path[MAX_PATH];
     if (get_full_path(process->cwd, raw_path, clean_path, sizeof(clean_path)) < 0) {
         return (void *)-ERROR_IO;
-    }
-
-    if (!strncmp(clean_path, "0:/sysro", 8)) {
-        check_allowed_with_privilege(process, PRIVILEGE_FS_SYS);
     }
 
     int fd = fopen(clean_path, "r", kernel_file_descriptors);

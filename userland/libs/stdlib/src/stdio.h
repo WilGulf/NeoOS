@@ -8,11 +8,13 @@
 
 #define MAX_PATH 108
 
-typedef unsigned int FILE_STAT_FLAGS;
-
 struct file_stat {
-    FILE_STAT_FLAGS flags;
-    uint32_t filesize;
+    uint32_t uid;
+    uint32_t gid;
+
+    uint16_t mode;
+
+    uint64_t size;
 };
 
 typedef unsigned int FILE_SEEK_MODE;
@@ -42,6 +44,10 @@ size_t fwrite(const void *in, size_t size, size_t nmemb, int fd);
 int remove(const char *filename);
 int create(const char *filename);
 int fseek(int fd, int offset, FILE_SEEK_MODE whence);
+int fsetpriv(const char *filename, const char *privilege);
+int fsetprom(const char *filename, uint64_t promises);
+
+int chmod(const char *filename, uint16_t mode);
 
 char *fgets(char *str, int size, int fd);
 

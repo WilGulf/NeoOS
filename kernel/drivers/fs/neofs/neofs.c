@@ -27,16 +27,25 @@ struct meta_block {
     char ext[3];
 
     uint8_t is_dir;
-    uint8_t flags;
-
-    uint8_t required_privilege;
-    uint64_t required_promises;
-
     uint64_t size;
 
     uint64_t start;
     uint64_t next;
     uint64_t parent;
+
+    // OS
+    uint8_t required_privilege_read;
+    uint8_t required_privilege_write;
+    uint8_t required_privilege_execute;
+    uint64_t required_promises;
+
+    uint32_t owner_pid;
+    uint32_t owner_uid;
+    uint32_t owner_gid;
+
+    uint8_t permissions_owner;
+    uint8_t permissions_group;
+    uint8_t permissions_other;
 } __attribute__((packed));
 
 struct block {
@@ -85,17 +94,20 @@ int neofs_seek(struct disk *disk, void *private, uint64_t offset, FILE_SEEK_MODE
 void *neofs_open(struct disk *disk, struct path_part *path, FILE_MODE mode);
 int neofs_read(struct disk *disk, void *descriptor, uint64_t size, uint64_t nmemb, char *out_ptr);
 int neofs_stat(struct disk *disk, void *private, struct file_stat *stat);
+int neofs_vstat(struct disk *disk, struct path_part *path, struct file_stat *stat);
 int neofs_write(struct disk *disk, void *private, uint64_t size, uint64_t nmemb, const char *in);
 int neofs_remove(struct disk *disk, struct path_part *path);
 int neofs_close(void *private);
 struct dirent neofs_readdir(struct disk *disk, void *private);
 int neofs_create(struct disk *disk, struct path_part *path);
 int neofs_mkdir(struct disk *disk, struct path_part *path);
+int neofs_chmod(struct disk *disk, struct path_part *path, uint8_t owner, uint8_t group, uint8_t other);
+
 int neofs_volume_name(void *private, char *name_out, size_t max);
 int neofs_volume_uuid(void *private, uuid_t *uuid_out);
 
-int neofs_get_required_privilege(struct disk *disk, struct path_part *path, uint8_t *privilege_out);
-int neofs_set_required_privilege(struct disk *disk, struct path_part *path, uint8_t privilege);
+int neofs_get_required_privilege(struct disk *disk, struct path_part *path, char *privilege_out);
+int neofs_set_required_privilege(struct disk *disk, struct path_part *path, char *privilege);
 int neofs_get_required_promises(struct disk *disk, struct path_part *path, uint64_t *promises_out);
 int neofs_set_required_promises(struct disk *disk, struct path_part *path, uint64_t promises);
 
@@ -105,12 +117,14 @@ struct filesystem neofs = {
     .seek = neofs_seek,
     .read = neofs_read,
     .stat = neofs_stat,
+    .vstat = neofs_vstat,
     .write = neofs_write,
     .remove = neofs_remove,
     .close = neofs_close,
     .readdir = neofs_readdir,
     .create = neofs_create,
     .mkdir = neofs_mkdir,
+    .chmod = neofs_chmod,
     .volume_name = neofs_volume_name,
     .volume_uuid = neofs_volume_uuid,
     .file_required_privilege = neofs_get_required_privilege,
@@ -373,7 +387,7 @@ static int create_meta_block(uint64_t parent, kbool is_dir, const char *name, st
     new_block.parent = parent;
     new_block.size = 0;
     new_block.start = 0;
-    new_block.flags = FLAG_R | FLAG_W;
+    new_block.permissions_owner = FLAG_R | FLAG_W;
 
     neofs_write_block(disk, new_block_n, sizeof(new_block), &new_block);
 
@@ -656,8 +670,12 @@ out:
     return res;
 }
 
-int neofs_get_required_privilege(struct disk *disk, struct path_part *path, uint8_t *privilege_out) {
+int neofs_get_required_privilege(struct disk *disk, struct path_part *path, char *privilege_out) {
     int res = 0;
+
+    if (!privilege_out) {
+        return -ERROR_INVALID_ARG;
+    }
 
     int meta_block_n = neofs_get_path_meta_block(path, false, disk);
     if (meta_block_n < 0) {
@@ -671,13 +689,16 @@ int neofs_get_required_privilege(struct disk *disk, struct path_part *path, uint
         goto out;
     }
 
-    *privilege_out = meta_block.required_privilege;
+    privilege_out[0] = meta_block.required_privilege_read + '0';
+    privilege_out[1] = meta_block.required_privilege_write + '0';
+    privilege_out[2] = meta_block.required_privilege_execute + '0';
+    privilege_out[3] = 0x00;
 
 out:
     return res;
 }
 
-int neofs_set_required_privilege(struct disk *disk, struct path_part *path, uint8_t privilege) {
+int neofs_set_required_privilege(struct disk *disk, struct path_part *path, char *privilege) {
     int res = 0;
 
     int meta_block_n = neofs_get_path_meta_block(path, false, disk);
@@ -692,7 +713,10 @@ int neofs_set_required_privilege(struct disk *disk, struct path_part *path, uint
         goto out;
     }
 
-    meta_block.required_privilege = privilege;
+    meta_block.required_privilege_read = privilege[0] - '0';
+    meta_block.required_privilege_write = privilege[1] - '0';
+    meta_block.required_privilege_execute = privilege[2] - '0';
+    
     neofs_write_block(disk, meta_block_n, sizeof(meta_block), &meta_block);
 
 out:
@@ -837,7 +861,7 @@ int neofs_read(struct disk *disk, void *descriptor, uint64_t size, uint64_t nmem
     if (get_meta_block(desc->meta_block, &meta_block, disk) < 0)
         return -1;
 
-    if (!(meta_block.flags & FLAG_R)) {
+    if (!(meta_block.permissions_owner & FLAG_R)) {
         return -ERROR_IO;
     }
 
@@ -912,8 +936,32 @@ int neofs_stat(struct disk *disk, void *private, struct file_stat *stat) {
     if (get_meta_block(desc->meta_block, &meta_block, disk) < 0)
         return -1;
 
-    stat->filesize = meta_block.size;
-    stat->flags = 0x00;
+    uint16_t permissions = ((uint16_t)meta_block.permissions_owner << 8) | ((uint16_t)meta_block.permissions_group << 4) | (uint16_t)meta_block.permissions_other;
+
+    stat->uid = meta_block.owner_uid;
+    stat->gid = meta_block.owner_gid;
+    stat->mode = permissions;
+    stat->size = meta_block.size;
+
+    return 0;
+}
+
+int neofs_vstat(struct disk *disk, struct path_part *path, struct file_stat *stat) {
+    int meta_block_n = neofs_get_path_meta_block(path, false, disk);
+    if (meta_block_n < 0) {
+        return -ERROR_IO;
+    }
+
+    struct meta_block meta_block;
+    if (get_meta_block(meta_block_n, &meta_block, disk) < 0)
+        return -1;
+
+    uint16_t permissions = ((uint16_t)meta_block.permissions_owner << 8) | ((uint16_t)meta_block.permissions_group << 4) | (uint16_t)meta_block.permissions_other;
+
+    stat->uid = meta_block.owner_uid;
+    stat->gid = meta_block.owner_gid;
+    stat->mode = permissions;
+    stat->size = meta_block.size;
 
     return 0;
 }
@@ -931,7 +979,7 @@ int neofs_write(struct disk *disk, void *descriptor, uint64_t size, uint64_t nme
     if (get_meta_block(desc->meta_block, &file_meta_block, disk) < 0)
         return -1;
 
-    if (!(file_meta_block.flags & FLAG_W)) {
+    if (!(file_meta_block.permissions_owner & FLAG_W)) {
         return -ERROR_IO;
     }
     
@@ -1102,7 +1150,7 @@ struct dirent neofs_readdir(struct disk *disk, void *private) {
     if (child.is_dir) {
         dirent.type = DIRENT_TYPE_DIR;
     } else {
-        if (child.flags & FLAG_X) {
+        if (child.permissions_owner & FLAG_X) {
             dirent.type = DIRENT_TYPE_EXEC;
         } else {
             dirent.type = DIRENT_TYPE_FILE;
@@ -1186,6 +1234,23 @@ int neofs_mkdir(struct disk *disk, struct path_part *path) {
     } else {
         return -ERROR_IO;
     }
+}
+
+int neofs_chmod(struct disk *disk, struct path_part *path, uint8_t owner, uint8_t group, uint8_t other) {
+    int meta_block_n = neofs_get_path_meta_block(path, false, disk);
+    if (meta_block_n < 0) {
+        return -ERROR_IO;
+    }
+
+    struct meta_block meta_block;
+    get_meta_block(meta_block_n, &meta_block, disk);
+
+    meta_block.permissions_owner = owner;
+    meta_block.permissions_group = group;
+    meta_block.permissions_other = other;
+
+    neofs_write_block(disk, meta_block_n, sizeof(meta_block), &meta_block);
+    return 0;
 }
 
 int neofs_volume_name(void *private, char *name_out, size_t max) {

@@ -10,6 +10,12 @@ struct process_public {
     char filename[MAX_PATH];
 };
 
+struct process_credentials {
+    uint32_t uid;
+    uint32_t gid;
+    uint8_t privilege;
+};
+
 struct interrupt_frame;
 
 void *isr80h_command0_exit(struct interrupt_frame *frame);

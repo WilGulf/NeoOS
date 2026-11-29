@@ -8,7 +8,7 @@
 #include "../../../include/util.h"
 #include "../../../include/status.h"
 #include "../../fs/ramfs/ramfs.h"
-#include "../../../syscalls/promise.h"
+#include "../../../syscall/promise.h"
 #include "../../../task/process.h"
 #include "../../../task/task.h"
 
@@ -167,7 +167,7 @@ void graphics_init(struct graphics_info *graphics_info) {
         NULL,
         fb0_on_read,
         fb0_on_write,
-        6,
+        "333",
         PROMISE_FB,
         RAMFS_FLAG_W | RAMFS_FLAG_R
     );
@@ -181,7 +181,7 @@ void graphics_init(struct graphics_info *graphics_info) {
         NULL,
         NULL,
         fb0ctl_on_write,
-        6,
+        "333",
         PROMISE_FB,
         RAMFS_FLAG_W
     );
@@ -189,7 +189,7 @@ void graphics_init(struct graphics_info *graphics_info) {
     kernel_create_data_ramfile(
         "D:/data/fb0",
         1024,
-        6,
+        "333",
         PROMISE_FB,
         RAMFS_FLAG_R
     );

@@ -24,9 +24,9 @@ void isr80h_register_commands() {
     isr80h_register_command(SYSTEM_COMMAND10_FREE, isr80h_command10_free);
     isr80h_register_command(SYSTEM_COMMAND11_GET_PROCESS_ARGUMENT, isr80h_command11_get_process_arguments);
     isr80h_register_command(SYSTEM_COMMAND12_SYSTEM, isr80h_command12_system);
-    isr80h_register_command(SYSTEM_COMMAND13_SYSTEM_AS, isr80h_command13_system_run_as);
+    //isr80h_register_command(SYSTEM_COMMAND13_SYSTEM_AS, isr80h_command13_system_run_as);
     isr80h_register_command(SYSTEM_COMMAND14_FORK, isr80h_command14_fork);
-    isr80h_register_command(SYSTEM_COMMAND15_FORK_AS, isr80h_command15_fork_as);
+    //isr80h_register_command(SYSTEM_COMMAND15_FORK_AS, isr80h_command15_fork_as);
     isr80h_register_command(SYSTEM_COMMAND16_GET_PROCESSES, isr80h_command16_get_processes);
     isr80h_register_command(SYSTEM_COMMAND17_TERMINATE_PROCESS, isr80h_command17_terminate_process);
     isr80h_register_command(SYSTEM_COMMAND18_FOPEN, isr80h_command18_fopen);
@@ -44,4 +44,5 @@ void isr80h_register_commands() {
     isr80h_register_command(SYSTEM_COMMAND32_MKDIR, isr80h_command32_mkdir);
     isr80h_register_command(SYSTEM_COMMAND33_FSETPRIV, isr80h_command33_fsetpriv);
     isr80h_register_command(SYSTEM_COMMAND34_FSETPROM, isr80h_command34_fsetprom);
+    isr80h_register_command(SYSTEM_COMMAND35_CHMOD, isr80h_command35_chmod);
 }

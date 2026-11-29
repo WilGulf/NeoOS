@@ -36,7 +36,7 @@ struct path_part {
     struct path_part *next;
 };
 
-struct path_root *parse_path(const char *path, const char *current_directory_path);
+struct path_root *parse_path(const char *path);
 void path_parser_free(struct path_root *root);
 
 int path_is_absolute(const char *path);

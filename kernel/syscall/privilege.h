@@ -19,7 +19,5 @@ void privilege_insufficient(struct process *process);
 struct interrupt_frame;
 
 void *isr80h_command2_drop_privilege(struct interrupt_frame *frame);
-void *isr80h_command13_system_run_as(struct interrupt_frame *frame);
-void *isr80h_command15_fork_as(struct interrupt_frame *frame);
 
 #endif

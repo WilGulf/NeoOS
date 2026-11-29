@@ -64,8 +64,12 @@ enum {
 typedef unsigned int FILE_STAT_FLAGS;
 
 struct file_stat {
-    FILE_STAT_FLAGS flags;
-    uint32_t filesize;
+    uint32_t uid;
+    uint32_t gid;
+
+    uint16_t mode;
+
+    uint64_t size;
 };
 
 struct dirent {
@@ -80,16 +84,18 @@ typedef int (*FS_READ_FUNCTION)(struct disk *disk, void *private, uint64_t size,
 typedef int (*FS_RESOLVE_FUNCTION)(struct disk *disk);
 typedef int (*FS_SEEK_FUNCTION)(struct disk *disk, void *private, uint64_t offset, FILE_SEEK_MODE seek_mode);
 typedef int (*FS_STAT_FUNCTION)(struct disk *disk, void *private, struct file_stat *stat);
+typedef int (*FS_VSTAT_FUNCTION)(struct disk *disk, struct path_part *path, struct file_stat *stat);
 typedef int (*FS_WRITE_FUNCTION)(struct disk *disk, void *private, uint64_t size, uint64_t nmemb, const char *in);
 typedef int (*FS_REMOVE_FUNCTION)(struct disk *disk, struct path_part *path);
 typedef int (*FS_CLOSE_FUNCTION)(void *private);
 typedef struct dirent (*FS_READDIR_FUNCTION)(struct disk *disk, void *private);
 typedef int (*FS_CREATE_FUNCTION)(struct disk *disk, struct path_part *path);
 typedef int (*FS_MKDIR_FUNCTION)(struct disk *disk, struct path_part *path);
+typedef int (*FS_CHMOD_FUNCTION)(struct disk *disk, struct path_part *path, uint8_t owner, uint8_t group, uint8_t other);
 typedef int (*FS_VOLUME_NAME_FUNCTION)(void *private, char *name_out, size_t max);
 typedef int (*FS_VOLUME_UUID_FUNCTION)(void *private, uuid_t *uuid_out);
-typedef int (*FS_FILE_REQUIRED_PRIVILEGE)(struct disk *disk, struct path_part *path, uint8_t *privilege_out);
-typedef int (*FS_FILE_SET_REQUIRED_PRIVILEGE)(struct disk *disk, struct path_part *path, uint8_t privilege);
+typedef int (*FS_FILE_REQUIRED_PRIVILEGE)(struct disk *disk, struct path_part *path, char *privilege_out);
+typedef int (*FS_FILE_SET_REQUIRED_PRIVILEGE)(struct disk *disk, struct path_part *path, char *privilege);
 typedef int (*FS_FILE_REQUIRED_PROMISES)(struct disk *disk, struct path_part *path, uint64_t *promises_out);
 typedef int (*FS_FILE_SET_REQUIRED_PROMISES)(struct disk *disk, struct path_part *path, uint64_t promises);
 
@@ -99,12 +105,14 @@ struct filesystem {
     FS_SEEK_FUNCTION seek;
     FS_READ_FUNCTION read;
     FS_STAT_FUNCTION stat;
+    FS_VSTAT_FUNCTION vstat;
     FS_WRITE_FUNCTION write;
     FS_REMOVE_FUNCTION remove;
     FS_CLOSE_FUNCTION close;
     FS_READDIR_FUNCTION readdir;
     FS_CREATE_FUNCTION create;
     FS_MKDIR_FUNCTION mkdir;
+    FS_CHMOD_FUNCTION chmod;
     FS_VOLUME_NAME_FUNCTION volume_name;
     FS_VOLUME_UUID_FUNCTION volume_uuid;
 
@@ -133,19 +141,24 @@ struct file_descriptor {
 void fs_init();
 void dev_init();
 
+FILE_MODE file_get_mode_by_string(const char *str);
+
 int fopen(const char *filename, const char *mode_str, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 int faddfd(struct file_descriptor_file *fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 int fseek(int fd, int offset, FILE_SEEK_MODE whence, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 int fread(void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 int fstat(int fd, struct file_stat *stat, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
+int vfstat(const char *filename, struct file_stat *stat);
 int fwrite(const void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 int fclose(int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 char *fgets(char *str, int size, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 int create(const char *filename);
 int mkdir(const char *filename);
 
-int fgetpriv(const char *filename, uint8_t *privilege_out);
-int fsetpriv(const char *filename, uint8_t privilege);
+int chmod(const char *filename, uint16_t mode);
+
+int fgetpriv(const char *filename, char *privilege_out);
+int fsetpriv(const char *filename, const char *privilege);
 int fgetprom(const char *filename, uint64_t *promises_out);
 int fsetprom(const char *filename, uint64_t promises);
 

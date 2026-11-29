@@ -13,9 +13,6 @@ void exit();
 void *malloc(size_t size);
 void free(void *ptr);
 
-void *kmalloc(size_t size);
-void kfree(void *ptr);
-
 int promise(int promise);
 
 int chwd(const char *path);
@@ -39,14 +36,17 @@ struct process {
     char filename[108];
 };
 
+struct process_credentials {
+    uint32_t uid;
+    uint32_t gid;
+    uint8_t privilege;
+};
+
 struct command_argument *parse_command(const char *command, int max);
 void process_get_arguments(struct process_arguments *arguments);
 
-int system(const char *command);
-int system_as(const char *command, uint8_t privilege);
-
-int fork(const char *command);
-int fork_as(const char *command, uint8_t privilege);
+int system(const char *command, struct process_credentials *credentials);
+int fork(const char *command, struct process_credentials *credentials);
 
 int drop_privilege(uint8_t privilege);
 

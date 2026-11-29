@@ -6,12 +6,13 @@
 #include "../../../include/status.h"
 #include "../../../include/util.h"
 #include "../../../memory/kheap.h"
-#include "../../../syscalls/promise.h"
+#include "../../../syscall/promise.h"
 
 int ramfs_resolve(struct disk *disk);
 void *ramfs_open(struct disk *disk, struct path_part *path, FILE_MODE mode);
 int ramfs_read(struct disk *disk, void *descriptor, uint64_t size, uint64_t nmemb, char *out_ptr);
 int ramfs_stat(struct disk *disk, void *descriptor, struct file_stat *stat);
+int ramfs_vstat(struct disk *disk, struct path_part *path, struct file_stat *stat);
 int ramfs_seek(struct disk *disk, void *descriptor, uint64_t offset, FILE_SEEK_MODE seek_mode);
 int ramfs_write(struct disk *disk, void *private, uint64_t size, uint64_t nmemb, const char *in);
 int ramfs_remove(struct disk *disk, struct path_part *path);
@@ -19,11 +20,13 @@ int ramfs_close(void *private);
 struct dirent ramfs_readdir(struct disk *disk, void *private);
 int ramfs_create(struct disk *disk, struct path_part *path);
 int ramfs_mkdir(struct disk *disk, struct path_part *path);
+int ramfs_chmod(struct disk *disk, struct path_part *path, uint8_t owner, uint8_t group, uint8_t other);
+
 int ramfs_volume_name(void *private, char *name_out, size_t max);
 int ramfs_volume_uuid(void *private, uuid_t *uuid_out);
 
-int ramfs_get_file_privilege(struct disk *disk, struct path_part *path, uint8_t *privilege_out);
-int ramfs_set_file_privilege(struct disk *disk, struct path_part *path, uint8_t privilege);
+int ramfs_get_file_privilege(struct disk *disk, struct path_part *path, char *privilege_out);
+int ramfs_set_file_privilege(struct disk *disk, struct path_part *path, char *privilege);
 int ramfs_get_file_promise_needs(struct disk *disk, struct path_part *path, uint64_t *promises_out);
 int ramfs_set_file_promise_needs(struct disk *disk, struct path_part *path, uint64_t promises);
 
@@ -33,12 +36,14 @@ struct filesystem ramfs = {
     .seek = ramfs_seek,
     .read = ramfs_read,
     .stat = ramfs_stat,
+    .vstat = ramfs_vstat,
     .write = ramfs_write,
     .remove = ramfs_remove,
     .close = ramfs_close,
     .readdir = ramfs_readdir,
     .create = ramfs_create,
     .mkdir = ramfs_mkdir,
+    .chmod = ramfs_chmod,
     .volume_name = ramfs_volume_name,
     .volume_uuid = ramfs_volume_uuid,
     .file_required_privilege = ramfs_get_file_privilege,
@@ -64,8 +69,9 @@ struct filesystem *ramfs_init() {
     ramfs_root = kzalloc(sizeof(struct ramfs_file));
     strcpy(ramfs_root->name, "root\0");
     ramfs_root->type = RAMFILE_TYPE_DIR;
-    ramfs_root->flags = RAMFS_FLAG_R;
-    ramfs_root->privilege_requirement = 6;
+    ramfs_root->privilege_requirement_read = 3;
+    ramfs_root->privilege_requirement_write = 1;
+    ramfs_root->privilege_requirement_execute = 3;
     ramfs_root->promise_requirement = PROMISE_FS;
     
     strcpy(ramfs.name, "RAMFS");
@@ -99,7 +105,6 @@ struct ramfs_file *ramfs_create_file(struct path_part *path) {
 
                 strncpy(new_dir->name, path->part, RAMFS_MAX_NAME);
                 new_dir->type = RAMFILE_TYPE_DIR;
-                new_dir->flags = RAMFS_FLAG_R;
                 if (last_sibling) {
                     last_sibling->sibling = new_dir;
                 } else {
@@ -230,11 +235,11 @@ int kernel_create_function_ramfile(
     FUNCTION_RAMFILE_CLOSE close_function,
     FUNCTION_RAMFILE_READ read_function,
     FUNCTION_RAMFILE_WRITE write_function,
-    uint8_t privilege_req,
-    uint8_t promise_req,
+    char *privilege_req,
+    uint64_t promise_req,
     uint8_t flags
 ) {
-    struct path_root *root_path = parse_path(path, NULL);
+    struct path_root *root_path = parse_path(path);
     if (!root_path || root_path->drive_id != 'D') {
         path_parser_free(root_path);
         return -ERROR_INVALID_ARG;
@@ -256,15 +261,16 @@ int kernel_create_function_ramfile(
     file->close = close_function;
     file->read = read_function;
     file->write = write_function;
-    file->privilege_requirement = privilege_req;
+    file->privilege_requirement_read = privilege_req[0] - '0';
+    file->privilege_requirement_write = privilege_req[1] - '0';
+    file->privilege_requirement_execute = privilege_req[2] - '0';
     file->promise_requirement = promise_req;
-    file->flags = flags;
     
     return ALL_OK;
 }
 
-int kernel_create_data_ramfile(const char *path, size_t filesize, uint8_t privilege_req, uint8_t promise_req, uint8_t flags) {
-    struct path_root *root_path = parse_path(path, NULL);
+int kernel_create_data_ramfile(const char *path, size_t filesize, char *privilege_req, uint64_t promise_req, uint8_t flags) {
+    struct path_root *root_path = parse_path(path);
     if (!root_path || root_path->drive_id != 'D') {
         path_parser_free(root_path);
         return -ERROR_INVALID_ARG;
@@ -286,15 +292,16 @@ int kernel_create_data_ramfile(const char *path, size_t filesize, uint8_t privil
         return -ERROR_NO_MEM;
     }
 
-    file->privilege_requirement = privilege_req;
+    file->privilege_requirement_read = privilege_req[0] - '0';
+    file->privilege_requirement_write = privilege_req[1] - '0';
+    file->privilege_requirement_execute = privilege_req[2] - '0';
     file->promise_requirement = promise_req;
-    file->flags = flags;
     
     return ALL_OK;    
 }
 
 void *kernel_get_data_ramfile_data(const char *path, size_t *size_out) {
-    struct path_root *root_path = parse_path(path, NULL);
+    struct path_root *root_path = parse_path(path);
     if (!root_path || root_path->drive_id != 'D') {
         path_parser_free(root_path);
         return NULL;
@@ -315,19 +322,27 @@ void *kernel_get_data_ramfile_data(const char *path, size_t *size_out) {
     return NULL;
 }
 
-int ramfs_get_file_privilege(struct disk *disk, struct path_part *path, uint8_t *privilege_out) {
+int ramfs_get_file_privilege(struct disk *disk, struct path_part *path, char *privilege_out) {
     (void)disk;
+
+    if (!path || !privilege_out) {
+        return -ERROR_INVALID_ARG;
+    }
 
     struct ramfs_file *file = ramfs_lookup(path);
     if (!file) {
         return -ERROR_IO;
     }
 
-    *privilege_out = file->privilege_requirement;
+    privilege_out[0] = file->privilege_requirement_read + '0';
+    privilege_out[1] = file->privilege_requirement_write + '0';
+    privilege_out[2] = file->privilege_requirement_execute + '0';
+    privilege_out[3] = 0x00;
+
     return 0;
 }
 
-int ramfs_set_file_privilege(struct disk *disk, struct path_part *path, uint8_t privilege) {
+int ramfs_set_file_privilege(struct disk *disk, struct path_part *path, char *privilege) {
     (void)disk;
 
     struct ramfs_file *file = ramfs_lookup(path);
@@ -335,7 +350,10 @@ int ramfs_set_file_privilege(struct disk *disk, struct path_part *path, uint8_t 
         return -ERROR_IO;
     }
 
-    file->privilege_requirement = privilege;
+    file->privilege_requirement_read = privilege[0] - '0';
+    file->privilege_requirement_write = privilege[1] - '0';
+    file->privilege_requirement_execute = privilege[2] - '0';
+
     return 0;
 }
 
@@ -383,13 +401,6 @@ void *ramfs_open(struct disk *disk, struct path_part *path, FILE_MODE mode) {
     }
 
     if (mode == FILE_MODE_APPEND) {
-        return NULL;
-    }
-
-    if ((mode == FILE_MODE_READ | mode == FILE_MODE_READWRITE) && !(file->flags & RAMFS_FLAG_R)) {
-        return NULL;
-    }
-    if ((mode == FILE_MODE_WRITE | mode == FILE_MODE_READWRITE) && !(file->flags & RAMFS_FLAG_W)) {
         return NULL;
     }
 
@@ -465,8 +476,30 @@ int ramfs_stat(struct disk *disk, void *descriptor, struct file_stat *stat) {
         return -ERROR_IO;
     }
 
-    stat->filesize = file->size;
-    stat->flags = file->flags;
+    uint16_t permissions = ((uint16_t)file->permissions_owner << 8) | ((uint16_t)file->permissions_group << 4) | (uint16_t)file->permissions_other;
+
+    stat->uid = file->owner_uid;
+    stat->gid = file->owner_gid;
+    stat->mode = permissions;
+    stat->size = file->size;
+
+    return ALL_OK;
+}
+
+int ramfs_vstat(struct disk *disk, struct path_part *path, struct file_stat *stat) {
+    (void)disk;
+
+    struct ramfs_file *file = ramfs_lookup(path);
+    if (!file) {
+        return -ERROR_IO;
+    }
+
+    uint16_t permissions = ((uint16_t)file->permissions_owner << 8) | ((uint16_t)file->permissions_group << 4) | (uint16_t)file->permissions_other;
+
+    stat->uid = file->owner_uid;
+    stat->gid = file->owner_gid;
+    stat->mode = permissions;
+    stat->size = file->size;
 
     return ALL_OK;
 }
@@ -670,4 +703,23 @@ int ramfs_mkdir(struct disk *disk, struct path_part *path) {
     (void)disk;
     (void)path;
     return -ERROR_IO;
+}
+
+int ramfs_chmod(struct disk *disk, struct path_part *path, uint8_t owner, uint8_t group, uint8_t other) {
+    (void)disk;
+
+    if (!path) {
+        return -ERROR_INVALID_ARG;
+    }
+
+    struct ramfs_file *file = ramfs_lookup(path);
+    if (!file) {
+        return -ERROR_BAD_PATH;
+    }
+
+    file->permissions_owner = owner;
+    file->permissions_group = group;
+    file->permissions_other = other;
+
+    return 0;
 }

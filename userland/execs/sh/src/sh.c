@@ -16,11 +16,11 @@ void declarations(void) {
 
 int run(const char *cmd) {
     if (strchr(cmd, '&')) {
-        fork_as(cmd, 4);
-        fork("");
+        fork(cmd, NULL);
+        fork("", NULL);
     } else {
-        system_as(cmd, 4);
-        system("");
+        system(cmd, NULL);
+        system("", NULL);
     }
 
     return 0;
@@ -62,12 +62,8 @@ int main(int argc, char **argv) {
                     exit();
                 } else if (strncmp(cmd, "cd", 2) == 0 || strncmp(cmd, "CD", 2) == 0) {
                     struct command_argument *arg = command_to_arguments(cmd);
-                    if (strncmp(arg->next->argument, "0:/sysro", 8) == 0 || strncmp(arg->next->argument, "sysro", 5) == 0) {
-                        printf("Cancelling directory change. Privilege not met.\n");
-                    } else {
-                        if (chwd(arg->next->argument) != 0) {
-                            printf("No such directory: %s\n", arg->next->argument);
-                        }
+                    if (chwd(arg->next->argument) != 0) {
+                        printf("No such directory: %s\n", arg->next->argument);
                     }
                 } else {
                     strncpy(path1 + 9, cmd, sizeof(path1) - 10);

@@ -23,6 +23,7 @@
 #include "neofs/neofs.h"
 #include "../disk/disk.h"
 
+#include "../../kernel.h"
 #include "../io/io.h"
 #include "../../include/util.h"
 #include "../../include/status.h"
@@ -143,8 +144,12 @@ int fopen(const char *filename, const char *mode_str, struct file_descriptor *fi
     void *descriptor_private_data = 0;
     struct file_descriptor *desc = 0;
     struct file_descriptor_file *desc_of = kzalloc(sizeof(struct file_descriptor_file));
+    if (!desc_of) {
+        res = -ERROR_NO_MEM;
+        goto out;
+    }
 
-    struct path_root *root_path = parse_path(filename, NULL);
+    struct path_root *root_path = parse_path(filename);
     if (!root_path) {
         res = -ERROR_INVALID_ARG;
         goto out;
@@ -288,6 +293,32 @@ out:
     return res;
 }
 
+int vfstat(const char *filename, struct file_stat *stat) {
+    struct disk *disk = 0;
+
+    struct path_root *root_path = parse_path(filename);
+    if (!root_path) {
+        return -ERROR_INVALID_ARG;
+    }
+
+    disk = disk_get(root_path->drive_id);
+    if (!disk) {
+        path_parser_free(root_path);
+        return -ERROR_IO;
+    }
+
+    if (!disk->filesystem) {
+        path_parser_free(root_path);
+        return -ERROR_IO;
+    }
+    
+    int res = disk->filesystem->vstat(disk, root_path->first, stat);
+
+    path_parser_free(root_path);
+
+    return res;
+}
+
 int fwrite(const void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
     int res = 0;
     if (size == 0 || nmemb == 0 || fd < 1) {
@@ -311,28 +342,31 @@ int remove(const char *filename) {
     int res = 0;
     struct disk *disk = 0;
 
-    struct path_root *root_path = parse_path(filename, NULL);
+    struct path_root *root_path = parse_path(filename);
     if (!root_path) {
         return -ERROR_INVALID_ARG;
     }
 
     if (!root_path->first) {
+        path_parser_free(root_path);
         return -ERROR_INVALID_ARG;
     }
 
     disk = disk_get(root_path->drive_id);
     if (!disk) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
 
     if (!disk->filesystem) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
     
-    disk->filesystem->remove(disk, root_path->first);
+    res = disk->filesystem->remove(disk, root_path->first);
 
     path_parser_free(root_path);
-    return 0;
+    return res;
 }
 
 int fclose(int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
@@ -399,148 +433,169 @@ int create(const char *filename) {
     int res = 0;
     struct disk *disk = 0;
 
-    struct path_root *root_path = parse_path(filename, NULL);
+    struct path_root *root_path = parse_path(filename);
     if (!root_path) {
         return -ERROR_INVALID_ARG;
     }
 
     if (!root_path->first) {
+        path_parser_free(root_path);
         return -ERROR_INVALID_ARG;
     }
 
     disk = disk_get(root_path->drive_id);
     if (!disk) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
 
     if (!disk->filesystem) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
     
-    disk->filesystem->create(disk, root_path->first);
+    res = disk->filesystem->create(disk, root_path->first);
 
     path_parser_free(root_path);
-    return 0;
+    return res;
 }
 
 int mkdir(const char *filename) {
     int res = 0;
     struct disk *disk = 0;
 
-    struct path_root *root_path = parse_path(filename, NULL);
+    struct path_root *root_path = parse_path(filename);
     if (!root_path) {
         return -ERROR_INVALID_ARG;
     }
 
     if (!root_path->first) {
+        path_parser_free(root_path);
         return -ERROR_INVALID_ARG;
     }
 
     disk = disk_get(root_path->drive_id);
     if (!disk) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
 
     if (!disk->filesystem) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
     
-    disk->filesystem->mkdir(disk, root_path->first);
+    res = disk->filesystem->mkdir(disk, root_path->first);
 
     path_parser_free(root_path);
-    return 0;
+    return res;
 }
 
-int fgetpriv(const char *filename, uint8_t *privilege_out) {
+int fgetpriv(const char *filename, char *privilege_out) {
     struct disk *disk = NULL;
 
-    struct path_root *root_path = parse_path(filename, NULL);
+    struct path_root *root_path = parse_path(filename);
     if (!root_path) {
-        return -ERROR_INVALID_ARG;
-    }
-
-    if (!root_path->first) {
         return -ERROR_INVALID_ARG;
     }
 
     disk = disk_get(root_path->drive_id);
     if (!disk) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
 
     if (!disk->filesystem) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
     
-    disk->filesystem->file_required_privilege(disk, root_path->first, privilege_out);
+    int res = disk->filesystem->file_required_privilege(disk, root_path->first, privilege_out);
 
     path_parser_free(root_path);
-    return 0;
+    return res;
 }
 
-int fsetpriv(const char *filename, uint8_t privilege) {
+int fsetpriv(const char *filename, const char *privilege) {
     struct disk *disk = NULL;
 
-    struct path_root *root_path = parse_path(filename, NULL);
+    struct path_root *root_path = parse_path(filename);
     if (!root_path) {
-        return -ERROR_INVALID_ARG;
-    }
-
-    if (!root_path->first) {
         return -ERROR_INVALID_ARG;
     }
 
     disk = disk_get(root_path->drive_id);
     if (!disk) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
 
     if (!disk->filesystem) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
     
-    disk->filesystem->file_set_required_privilege(disk, root_path->first, privilege);
+    int res = disk->filesystem->file_set_required_privilege(disk, root_path->first, privilege);
 
     path_parser_free(root_path);
-    return 0;
+    return res;
 }
 
 int fgetprom(const char *filename, uint64_t *promises_out) {
     struct disk *disk = NULL;
 
-    struct path_root *root_path = parse_path(filename, NULL);
+    struct path_root *root_path = parse_path(filename);
     if (!root_path) {
-        return -ERROR_INVALID_ARG;
-    }
-
-    if (!root_path->first) {
         return -ERROR_INVALID_ARG;
     }
 
     disk = disk_get(root_path->drive_id);
     if (!disk) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
 
     if (!disk->filesystem) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
     
-    disk->filesystem->file_required_promises(disk, root_path->first, promises_out);
+    int res = disk->filesystem->file_required_promises(disk, root_path->first, promises_out);
 
     path_parser_free(root_path);
-    return 0;
+    return res;
 }
 
 int fsetprom(const char *filename, uint64_t promises) {
     struct disk *disk = NULL;
 
-    struct path_root *root_path = parse_path(filename, NULL);
+    struct path_root *root_path = parse_path(filename);
     if (!root_path) {
         return -ERROR_INVALID_ARG;
     }
 
-    if (!root_path->first) {
+    disk = disk_get(root_path->drive_id);
+    if (!disk) {
+        path_parser_free(root_path);
+        return -ERROR_IO;
+    }
+
+    if (!disk->filesystem) {
+        path_parser_free(root_path);
+        return -ERROR_IO;
+    }
+    
+    int res = disk->filesystem->file_set_required_promises(disk, root_path->first, promises);
+
+    path_parser_free(root_path);
+    return res;
+}
+
+int chmod(const char *filename, uint16_t mode) {
+    struct disk *disk = NULL;
+
+    struct path_root *root_path = parse_path(filename);
+    if (!root_path) {
         return -ERROR_INVALID_ARG;
     }
 
@@ -552,9 +607,13 @@ int fsetprom(const char *filename, uint64_t promises) {
     if (!disk->filesystem) {
         return -ERROR_IO;
     }
+
+    uint8_t owner = (mode >> 6) & 7;
+    uint8_t group = (mode >> 3) & 7;
+    uint8_t other = mode & 7;
     
-    disk->filesystem->file_set_required_promises(disk, root_path->first, promises);
+    int res = disk->filesystem->chmod(disk, root_path->first, owner, group, other);
 
     path_parser_free(root_path);
-    return 0;
+    return res;
 }

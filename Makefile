@@ -12,7 +12,7 @@ OBJECTS := kernel/loader.o kernel/kmain.o kernel/kernel.o kernel/panic.o \
 	kernel/drivers/disk/disk.o kernel/drivers/disk/disk_streamer.o kernel/drivers/disk/gpt.o \
 	kernel/drivers/fs/file.o kernel/drivers/fs/path_parser.o \
 	kernel/drivers/fs/neofs/neofs.o kernel/drivers/fs/ramfs/ramfs.o \
-	kernel/syscalls/isr80h.o kernel/syscalls/io.o kernel/syscalls/heap.o kernel/syscalls/process.o kernel/syscalls/promise.o kernel/syscalls/privilege.o kernel/syscalls/kernel.o kernel/syscalls/fs.o kernel/syscalls/timer.o kernel/syscalls/memory.o \
+	kernel/syscall/isr80h.o kernel/syscall/io.o kernel/syscall/heap.o kernel/syscall/process.o kernel/syscall/promise.o kernel/syscall/privilege.o kernel/syscall/kernel.o kernel/syscall/fs.o kernel/syscall/timer.o \
 	kernel/drivers/io/graphics/graphics.o
 
 #C compiler
@@ -39,6 +39,7 @@ QEMUFLAGS ?=
 NEOFS := NeoFS
 MKFS := $(NEOFS)/output/mkfs.neofs
 FSCOPY := $(NEOFS)/output/copy.neofs
+MKDIR := $(NEOFS)/output/mkdir.neofs
 
 MAKEFILE_DIR := $(dir $(MAKEFILE_PATH))
 
@@ -81,29 +82,41 @@ output/BOOTX64.EFI: $(wildcard boot/src/*.c boot/src/*.h) | output
 $(FSCOPY) $(MKFS) &:
 	cd NeoFS && $(MAKE) all
 
-disk_content: $(FSCOPY) userland_execs output/kernel.bin output/disk.img
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=output/kernel.bin trgt=boot/kernel.bin --flags rx
+disk_content: $(MKDIR) $(FSCOPY) userland_execs output/kernel.bin output/disk.img
+	$(MKDIR)  --disk output/disk.img --offset 17825792 --trgt boot 			--flags r--r--r-- --priv 000
+	$(MKDIR)  --disk output/disk.img --offset 17825792 --trgt boot/nebulo 	--flags r--r--r-- --priv 000
+	$(MKDIR)  --disk output/disk.img --offset 17825792 --trgt sysro 		--flags r--r--r-- --priv 000
+	$(MKDIR)  --disk output/disk.img --offset 17825792 --trgt sys 			--flags r--r--r-- --priv 313
+
+	$(MKDIR)  --disk output/disk.img --offset 17825792 --trgt sys/services 	--flags r--r--r-- --priv 311
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/services/login	 				--trgt=sys/services/login 		--flags rw-rw-rw- --priv 311
+
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=output/kernel.bin 						--trgt=boot/kernel.bin 			--flags rwxr--r-- --priv 000
 	
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/configs/boot.cfg trgt=sysro/boot.cfg --flags r
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/configs/nebulo.cfg trgt=boot/nebulo/nebulo.cfg --flags rw
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/configs/boot.cfg 				--trgt=sysro/boot.cfg 			--flags rw-r--r-- --priv 000
+	
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/configs/nebulo.cfg				--trgt=boot/nebulo/nebulo.cfg 	--flags rw-r--r-- --priv 000
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/configs/password				--trgt=sys/password 			--flags rw------- --priv 111
 
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/launch/output/launch.elf trgt=sysro/launch --flags rx
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/launch/output/launch.elf 		--trgt=sysro/launch 			--flags rwxr--r-- --priv 000
 
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/sh/output/sh.elf 			trgt=execs/sh 		--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fetch/output/fetch.elf 	trgt=execs/fetch 	--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/echo/output/echo.elf 		trgt=execs/echo 	--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/sysinfo/output/sysinfo.elf trgt=execs/sysinfo 	--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/read.elf 	trgt=execs/read 	--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/running/output/running.elf trgt=execs/running 	--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/kill/output/kill.elf 		trgt=execs/kill 	--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/rm.elf 	trgt=execs/rm 		--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/crt.elf 	trgt=execs/crt 		--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/list.elf 	trgt=execs/list 	--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fileutils/output/mkdir.elf trgt=execs/mkdir 	--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/help/output/help.elf 		trgt=execs/help 	--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/uptime/output/uptime.elf 	trgt=execs/uptime 	--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/pwd/output/pwd.elf 		trgt=execs/pwd 	 	--flags rx
-	$(FSCOPY) --disk output/disk.img --offset 17825792 if=userland/execs/fbtest/output/fbtest.elf 	trgt=execs/fbtest 	--flags rx
+	$(MKDIR)  --disk output/disk.img --offset 17825792 --trgt execs --flags r--r--r-- --priv 313
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/login/output/login.elf 		--trgt=execs/login 		--flags rwxr--r-- --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/sh/output/sh.elf 			--trgt=execs/sh 		--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/fetch/output/fetch.elf 		--trgt=execs/fetch 		--flags rwxr-xr-- --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/echo/output/echo.elf 		--trgt=execs/echo 		--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/sysinfo/output/sysinfo.elf 	--trgt=execs/sysinfo 	--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/fileutils/output/read.elf 	--trgt=execs/read 		--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/running/output/running.elf	--trgt=execs/running 	--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/kill/output/kill.elf 		--trgt=execs/kill 		--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/fileutils/output/rm.elf 		--trgt=execs/rm 		--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/fileutils/output/crt.elf 	--trgt=execs/crt 		--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/fileutils/output/list.elf 	--trgt=execs/list 		--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/fileutils/output/mkdir.elf 	--trgt=execs/mkdir 		--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/help/output/help.elf 		--trgt=execs/help 		--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/uptime/output/uptime.elf 	--trgt=execs/uptime 	--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/pwd/output/pwd.elf 			--trgt=execs/pwd 	 	--flags rwxr-xr-x --priv 113
+	$(FSCOPY) --disk output/disk.img --offset 17825792 --if=userland/execs/fbtest/output/fbtest.elf 	--trgt=execs/fbtest 	--flags rwxr-xr-x --priv 113
 
 output/disk.img: $(MKFS) output output/BOOTX64.EFI
 	dd if=/dev/zero of=output/disk.img bs=1M count=64
@@ -122,6 +135,7 @@ userland_execs:
 	cd ./userland/libs/stdlib && $(MAKE) all
 	cd ./userland/libs/curses && $(MAKE) all
 	cd ./userland/launch && $(MAKE) all
+	cd ./userland/execs/login && $(MAKE) all
 	cd ./userland/execs/sh && $(MAKE) all
 	cd ./userland/execs/fetch && $(MAKE) all
 	cd ./userland/execs/echo && $(MAKE) all
@@ -138,6 +152,7 @@ userland_clean:
 	cd ./userland/libs/stdlib && $(MAKE) clean 
 	cd ./userland/libs/curses && $(MAKE) clean
 	cd ./userland/launch && $(MAKE) clean
+	cd ./userland/execs/login && $(MAKE) clean
 	cd ./userland/execs/sh && $(MAKE) clean
 	cd ./userland/execs/fetch && $(MAKE) clean
 	cd ./userland/execs/echo && $(MAKE) clean

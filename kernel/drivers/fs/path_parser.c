@@ -113,7 +113,7 @@ void path_parser_free(struct path_root *root) {
     kfree(root);
 }
 
-struct path_root *parse_path(const char *path, const char *current_directory_path) {
+struct path_root *parse_path(const char *path) {
     struct path_part *first_part = NULL;
     struct path_part *part = NULL;
     

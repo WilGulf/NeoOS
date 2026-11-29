@@ -52,6 +52,12 @@ struct process_arguments {
 
 struct process {
     uint16_t id;
+
+    uint32_t uid;
+    uint32_t gid;
+
+    uint8_t privilege;
+
     struct process *fork_parent;
     struct process *first_child;
     struct process *sibling_child;
@@ -77,8 +83,6 @@ struct process {
 
     uint64_t promises;
     kbool declared;
-
-    uint8_t privilege;
 };
 
 int process_load_switch(const char *filename, struct process **process);

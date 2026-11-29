@@ -305,20 +305,20 @@ static int process_load_binary(const char *filename, struct process *process) {
         goto out;
     }
 
-    program_data_ptr = kzalloc(stat.filesize);
+    program_data_ptr = kzalloc(stat.size);
     if (!program_data_ptr) {
         res = -ERROR_NO_MEM;
         goto out;
     }
 
-    if (fread(program_data_ptr, stat.filesize, 1, fd, kernel_file_descriptors) != 1) {
+    if (fread(program_data_ptr, stat.size, 1, fd, kernel_file_descriptors) != 1) {
         res = -ERROR_IO;
         goto out;
     }
 
     process->filetype = PROCESS_FILETYPE_BINARY;
     process->ptr = program_data_ptr;
-    process->size = stat.filesize;
+    process->size = stat.size;
 
 out:
     if (res < 0) {

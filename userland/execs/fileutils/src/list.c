@@ -14,26 +14,29 @@ int main(int argc, char **argv) {
         fd = fopen(".", "r");
     }
 
-    if (fd) {
-        struct dirent dirent = readdir(fd);
-        while (dirent.type) {
-            if (dirent.type == DIRENT_TYPE_FILE) {
-                printf("\033[0m");
-            }
-            if (dirent.type == DIRENT_TYPE_DIR) {
-                printf("\033[34m");
-            }
-            if (dirent.type == DIRENT_TYPE_EXEC) {
-                printf("\033[32m");
-            }
+    if (!fd) {
+        printf("Failed to open dir\n");
+        return 0;
+    }
 
-            printf("%s ", dirent.name);
-            dirent = readdir(fd);
+    struct dirent dirent = readdir(fd);
+    while (dirent.type) {
+        if (dirent.type == DIRENT_TYPE_FILE) {
+            printf("\033[0m");
+        }
+        if (dirent.type == DIRENT_TYPE_DIR) {
+            printf("\033[34m");
+        }
+        if (dirent.type == DIRENT_TYPE_EXEC) {
+            printf("\033[32m");
         }
 
-        printf("\033[0m\n");
-        putchar('\n');
+        printf("%s ", dirent.name);
+        dirent = readdir(fd);
     }
+
+    printf("\033[0m\n");
+    putchar('\n');
     
     exit();
 }

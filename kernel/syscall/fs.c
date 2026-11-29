@@ -3,6 +3,7 @@
 #include "privilege.h"
 
 #include "../include/config.h"
+#include "../include/stdint.h"
 #include "../include/util.h"
 #include "../include/status.h"
 #include "../task/task.h"
@@ -11,6 +12,66 @@
 #include "../drivers/io/io.h"
 #include "../drivers/fs/path_parser.h"
 #include "../kernel.h"
+
+kbool can_read(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, struct process *process) {
+    if (process->uid == 0) {
+        return true;
+    }
+
+    uint8_t owner = (file_mode >> 6) & 7;
+    uint8_t group = (file_mode >> 3) & 7;
+    uint8_t other = file_mode & 7;
+
+    if (file_owner == process->uid) {
+        return (owner & 0b1);
+    }
+
+    if (file_group == process->gid) {
+        return (group & 0b1);
+    }
+
+    return (other & 0b1);
+}
+
+kbool can_write(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, struct process *process) {
+    if (process->uid == 0) {
+        return true;
+    }
+
+    uint8_t owner = (file_mode >> 6) & 7;
+    uint8_t group = (file_mode >> 3) & 7;
+    uint8_t other = file_mode & 7;
+
+    if (file_owner == process->uid) {
+        return (owner & 0b10);
+    }
+
+    if (file_group == process->gid) {
+        return (group & 0b10);
+    }
+
+    return (other & 0b10);
+}
+
+kbool can_execute(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, struct process *process) {
+    if (process->uid == 0) {
+        return true;
+    }
+    
+    uint8_t owner = (file_mode >> 6) & 7;
+    uint8_t group = (file_mode >> 3) & 7;
+    uint8_t other = file_mode & 7;
+
+    if (file_owner == process->uid) {
+        return (owner & 0b100);
+    }
+
+    if (file_group == process->gid) {
+        return (group & 0b100);
+    }
+
+    return (other & 0b100);
+}
 
 void *isr80h_command18_fopen(struct interrupt_frame *frame) {
     check_process_promise(task_current()->process, PROMISE_FS);
@@ -26,12 +87,54 @@ void *isr80h_command18_fopen(struct interrupt_frame *frame) {
         return NULL;
     }
 
-    uint8_t req_priv = 0;
-    if (fgetpriv(filename, &req_priv) < 0) {
+    char mode_str[8];
+    copy_string_from_task(task_current(), user_space_mode_buffer, mode_str, sizeof(mode_str));
+
+    FILE_MODE mode = file_get_mode_by_string(mode_str);
+    if (!mode) {
         return NULL;
     }
 
-    if (task_current()->process->privilege > req_priv) {
+    char privilege[4];
+    if (fgetpriv(filename, privilege) < 0) {
+        return NULL;
+    }
+
+    struct file_stat stat;
+    if (vfstat(filename, &stat) < 0) {
+        return NULL;
+    }
+
+    kbool can_open = false;
+    switch (mode) {
+        case FILE_MODE_READ:
+            if (task_current()->process->privilege <= (privilege[0] - '0') && can_read(stat.mode, stat.uid, stat.gid, task_current()->process))
+                can_open = true;
+            break;
+
+        case FILE_MODE_WRITE:
+            if (task_current()->process->privilege <= (privilege[1] - '0') && can_write(stat.mode, stat.uid, stat.gid, task_current()->process))
+                can_open = true;
+            break;
+
+        case FILE_MODE_APPEND:
+            if (task_current()->process->privilege <= (privilege[1] - '0') && can_write(stat.mode, stat.uid, stat.gid, task_current()->process))
+                can_open = true;
+            break;
+
+        case FILE_MODE_READWRITE:
+            if (
+                task_current()->process->privilege <= (privilege[0] - '0') &&
+                task_current()->process->privilege <= (privilege[1] - '0') &&
+                can_read(stat.mode, stat.uid, stat.gid, task_current()->process) &&
+                can_write(stat.mode, stat.uid, stat.gid, task_current()->process)
+            ) {
+                can_open = true;
+            }
+            break;
+    }
+
+    if (!can_open) {
         privilege_insufficient(task_current()->process);
     }
 
@@ -44,10 +147,7 @@ void *isr80h_command18_fopen(struct interrupt_frame *frame) {
         promise_broken(task_current()->process);
     }
 
-    char mode[8];
-    copy_string_from_task(task_current(), user_space_mode_buffer, mode, sizeof(mode));
-
-    fd = fopen(filename, mode, task_current()->process->process_file_descriptors);
+    fd = fopen(filename, mode_str, task_current()->process->process_file_descriptors);
 
     return (void *)fd;
 }
@@ -101,12 +201,12 @@ void *isr80h_command26_remove(struct interrupt_frame *frame) {
         return (void *)-ERROR_IO;
     }
 
-    uint8_t req_priv = 0;
-    if (fgetpriv(filename, &req_priv) < 0) {
+    char privilege[4];
+    if (fgetpriv(filename, privilege) < 0) {
         return NULL;
     }
 
-    if (task_current()->process->privilege > req_priv) {
+    if (task_current()->process->privilege > (privilege[1] - '0')) {
         privilege_insufficient(task_current()->process);
     }
 
@@ -172,12 +272,12 @@ void *isr80h_command31_create(struct interrupt_frame *frame) {
         return (void *)-ERROR_IO;
     }
 
-    uint8_t req_priv = 0;
-    if (fgetpriv(parent_dir, &req_priv) < 0) {
+    char privilege[4];
+    if (fgetpriv(parent_dir, privilege) < 0) {
         return (void *)-ERROR_IO;
     }
 
-    if (task_current()->process->privilege > req_priv) {
+    if (task_current()->process->privilege > (privilege[1] - '0')) {
         privilege_insufficient(task_current()->process);
     }
 
@@ -192,8 +292,11 @@ void *isr80h_command31_create(struct interrupt_frame *frame) {
 
     int res = create(filename);
 
+    char new_privilege[4];
+    memset(new_privilege, (char)(task_current()->process->privilege + '0'), sizeof(new_privilege));
+    
     if (res == 0) {
-        fsetpriv(filename, task_current()->process->privilege);
+        fsetpriv(filename, new_privilege);
     }
 
     return (void *)res;
@@ -220,12 +323,12 @@ void *isr80h_command32_mkdir(struct interrupt_frame *frame) {
         return (void *)-ERROR_IO;
     }
 
-    uint8_t req_priv = 0;
-    if (fgetpriv(parent_dir, &req_priv) < 0) {
+    char privilege[4];
+    if (fgetpriv(parent_dir, privilege) < 0) {
         return NULL;
     }
 
-    if (task_current()->process->privilege > req_priv) {
+    if (task_current()->process->privilege > (privilege[1] - '0')) {
         privilege_insufficient(task_current()->process);
     }
 
@@ -240,8 +343,11 @@ void *isr80h_command32_mkdir(struct interrupt_frame *frame) {
 
     int res = mkdir(dirpath);
 
+    char new_privilege[4];
+    memset(new_privilege, (char)(task_current()->process->privilege + '0'), sizeof(new_privilege));
+
     if (res == 0) {
-        fsetpriv(dirpath, task_current()->process->privilege);
+        fsetpriv(dirpath, new_privilege);
     }
 
     return (void *)res;
@@ -250,12 +356,15 @@ void *isr80h_command32_mkdir(struct interrupt_frame *frame) {
 void *isr80h_command33_fsetpriv(struct interrupt_frame *frame) {
     check_process_promise(task_current()->process, PROMISE_FS);
 
-    void *user_space_path_buffer = task_get_stack_item(task_current(), 0);
-    uint8_t new_privilege = (uint8_t)task_get_stack_item(task_current(), 1);
-
-    if (new_privilege < task_current()->process->privilege) {
+    if (task_current()->process->privilege != 0) {
         privilege_insufficient(task_current()->process);
     }
+
+    void *user_space_path_buffer = task_get_stack_item(task_current(), 0);
+    void *user_space_privilege_buffer = task_get_stack_item(task_current(), 1);
+
+    char privilege[4];
+    copy_string_from_task(task_current(), user_space_privilege_buffer, privilege, 3);
 
     char raw_filename[MAX_PATH];
     copy_string_from_task(task_current(), user_space_path_buffer, raw_filename, sizeof(raw_filename));
@@ -265,16 +374,7 @@ void *isr80h_command33_fsetpriv(struct interrupt_frame *frame) {
         return NULL;
     }
 
-    uint8_t req_priv = 0;
-    if (fgetpriv(filename, &req_priv) < 0) {
-        return NULL;
-    }
-
-    if (task_current()->process->privilege > req_priv) {
-        privilege_insufficient(task_current()->process);
-    }
-
-    return (void *)fsetpriv(filename, new_privilege);
+    return (void *)fsetpriv(filename, privilege);
 }
 
 void *isr80h_command34_fsetprom(struct interrupt_frame *frame) {
@@ -291,14 +391,35 @@ void *isr80h_command34_fsetprom(struct interrupt_frame *frame) {
         return NULL;
     }
 
-    uint8_t req_priv = 0;
-    if (fgetpriv(filename, &req_priv) < 0) {
+    return (void *)fsetprom(filename, new_promises);
+}
+
+void *isr80h_command35_chmod(struct interrupt_frame *frame) {
+    check_process_promise(task_current()->process, PROMISE_FS);
+
+    void *user_space_path_buffer = task_get_stack_item(task_current(), 0);
+    uint16_t mode = (uint16_t)task_get_stack_item(task_current(), 1);
+
+    char raw_filename[MAX_PATH];
+    copy_string_from_task(task_current(), user_space_path_buffer, raw_filename, sizeof(raw_filename));
+
+    char filename[MAX_PATH];
+    if (get_full_path(task_current()->process->cwd, raw_filename, filename, sizeof(filename)) < 0) {
         return NULL;
     }
 
-    if (task_current()->process->privilege > req_priv) {
-        privilege_insufficient(task_current()->process);
+    struct file_stat stat;
+    if (vfstat(filename, &stat) < 0) {
+        return NULL;
     }
 
-    return (void *)fsetprom(filename, new_promises);
+    if (
+        stat.uid == task_current()->process->uid ||
+        stat.uid == task_current()->process->uid ||
+        task_current()->process->uid == 0
+    ) {
+        return (void *)chmod(filename, mode);
+    }
+
+    return (void *)-ERROR_IO;
 }

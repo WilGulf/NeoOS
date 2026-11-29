@@ -27,7 +27,7 @@
 #include "gdt/gdt.h"
 #include "task/task.h"
 #include "task/process.h"
-#include "syscalls/isr80h.h"
+#include "syscall/isr80h.h"
 #include "drivers/disk/disk.h"
 #include "drivers/disk/gpt.h"
 #include "drivers/keyboard/keyboard.h"

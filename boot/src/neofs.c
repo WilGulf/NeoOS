@@ -26,16 +26,25 @@ struct meta_block {
     char ext[3];
 
     uint8_t is_dir;
-    uint8_t flags;
-
-    uint8_t required_privilege;
-    uint64_t required_promises;
-
     uint64_t size;
 
     uint64_t start;
     uint64_t next;
     uint64_t parent;
+
+    // OS
+    uint8_t required_privilege_read;
+    uint8_t required_privilege_write;
+    uint8_t required_privilege_execute;
+    uint64_t required_promises;
+
+    uint32_t owner_pid;
+    uint32_t owner_uid;
+    uint32_t owner_gid;
+
+    uint8_t permissions_owner;
+    uint8_t permissions_group;
+    uint8_t permissions_other;
 } __attribute__((packed));
 
 struct block {
@@ -354,7 +363,6 @@ static uint64_t create_meta_block(uint64_t parent, bool is_dir, const char *name
     new_block.parent = parent;
     new_block.size = 0;
     new_block.start = 0;
-    new_block.flags = FLAG_R | FLAG_W;
 
     neofs_write_block(new_block_n, sizeof(new_block), &new_block);
 
@@ -725,10 +733,6 @@ int neofs_read(void *descriptor, uint64_t size, uint64_t nmemb, char *out_ptr) {
     if (EFI_ERROR(get_meta_block(desc->meta_block, &meta_block)))
         return -1;
 
-    if (!(meta_block.flags & FLAG_R)) {
-        return -1;
-    }
-
     if (desc->pos >= meta_block.size) {
         return -1;
     }
@@ -817,10 +821,6 @@ int neofs_write(void *descriptor, uint64_t size, uint64_t nmemb, const char *in)
     struct meta_block file_meta_block;
     if (EFI_ERROR(get_meta_block(desc->meta_block, &file_meta_block)))
         return -1;
-
-    if (!(file_meta_block.flags & FLAG_W)) {
-        return -1;
-    }
     
     if (desc->mode == FILE_MODE_APPEND) {
         uint64_t buffer_size = file_meta_block.size + total;
@@ -988,7 +988,11 @@ struct dirent neofs_readdir(void *private) {
     if (child.is_dir) {
         dirent.type = DIRENT_TYPE_DIR;
     } else {
-        if (child.flags & FLAG_X) {
+        if (
+            (child.permissions_owner & FLAG_X) ||
+            (child.permissions_group & FLAG_X) ||
+            (child.permissions_other & FLAG_X)
+        ) {
             dirent.type = DIRENT_TYPE_EXEC;
         } else {
             dirent.type = DIRENT_TYPE_FILE;

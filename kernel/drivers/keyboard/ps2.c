@@ -27,8 +27,8 @@
 #include "../../task/task.h"
 #include "../../include/stdint.h"
 #include "../../include/util.h"
-#include "../../syscalls/privilege.h"
-#include "../../syscalls/promise.h"
+#include "../../syscall/privilege.h"
+#include "../../syscall/promise.h"
 #include "../io/io.h"
 #include "../fs/ramfs/ramfs.h"
 
@@ -87,7 +87,7 @@ int ps2_keyboard_init() {
         NULL,
         ps2_on_read,
         NULL,
-        PRIVILEGE_KEYBOARD,
+        "333",
         PROMISE_INPUT,
         RAMFS_FLAG_R
     );
