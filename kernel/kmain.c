@@ -115,6 +115,14 @@ int kmain(struct bootinfo *bootinfo) {
     ramdisk_init();
     fs_init();
 
+    mkdir("D:/func");
+    chmod("D:/func", 0711);
+    fsetpriv("D:/func", "311");
+
+    mkdir("D:/data");
+    chmod("D:/data", 0711);
+    fsetpriv("D:/data", "311");
+
     graphics_init(&default_graphics_info);
     
     if (fb_init(spleen_12x24) < 0) {

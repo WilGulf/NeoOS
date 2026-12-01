@@ -68,11 +68,15 @@ int ramfs_resolve(struct disk *disk) {
 struct filesystem *ramfs_init() {
     ramfs_root = kzalloc(sizeof(struct ramfs_file));
     strcpy(ramfs_root->name, "root\0");
+    
     ramfs_root->type = RAMFILE_TYPE_DIR;
     ramfs_root->privilege_requirement_read = 3;
     ramfs_root->privilege_requirement_write = 1;
     ramfs_root->privilege_requirement_execute = 3;
-    ramfs_root->promise_requirement = PROMISE_FS;
+    ramfs_root->permissions_owner = RAMFS_FLAG_R | RAMFS_FLAG_W | RAMFS_FLAG_X;
+    ramfs_root->permissions_group = RAMFS_FLAG_R;
+    ramfs_root->permissions_other = RAMFS_FLAG_R;
+    ramfs_root->promise_requirement = 0;
     
     strcpy(ramfs.name, "RAMFS");
     return &ramfs;
@@ -98,20 +102,7 @@ struct ramfs_file *ramfs_create_file(struct path_part *path) {
         if (!child) {
             changed = true;
             if (path->next) {
-                struct ramfs_file *new_dir = kzalloc(sizeof(struct ramfs_file));
-                if (!new_dir) {
-                    return NULL;
-                }
-
-                strncpy(new_dir->name, path->part, RAMFS_MAX_NAME);
-                new_dir->type = RAMFILE_TYPE_DIR;
-                if (last_sibling) {
-                    last_sibling->sibling = new_dir;
-                } else {
-                    current->first_child = new_dir;
-                }
-
-                child = new_dir;
+                return NULL;
             } else {
                 struct ramfs_file *new_file = kzalloc(sizeof(struct ramfs_file));
                 if (!new_file) {
@@ -324,10 +315,6 @@ void *kernel_get_data_ramfile_data(const char *path, size_t *size_out) {
 
 int ramfs_get_file_privilege(struct disk *disk, struct path_part *path, char *privilege_out) {
     (void)disk;
-
-    if (!path || !privilege_out) {
-        return -ERROR_INVALID_ARG;
-    }
 
     struct ramfs_file *file = ramfs_lookup(path);
     if (!file) {
@@ -701,17 +688,20 @@ int ramfs_create(struct disk *disk, struct path_part *path) {
 
 int ramfs_mkdir(struct disk *disk, struct path_part *path) {
     (void)disk;
-    (void)path;
-    return -ERROR_IO;
+    
+    struct ramfs_file *new_dir = ramfs_create_file(path);
+    if (!new_dir) {
+        return -ERROR_IO;
+    }
+
+    new_dir->type = RAMFILE_TYPE_DIR;
+
+    return 0;
 }
 
 int ramfs_chmod(struct disk *disk, struct path_part *path, uint8_t owner, uint8_t group, uint8_t other) {
     (void)disk;
-
-    if (!path) {
-        return -ERROR_INVALID_ARG;
-    }
-
+    
     struct ramfs_file *file = ramfs_lookup(path);
     if (!file) {
         return -ERROR_BAD_PATH;
