@@ -10,6 +10,7 @@
 #include "../task/process.h"
 #include "../kernel.h"
 #include "../drivers/fs/file.h"
+#include "../memory/kheap.h"
 
 #include "../drivers/io/io.h"
 
@@ -67,7 +68,7 @@ void *isr80h_command12_system(struct interrupt_frame *frame) {
     }
 
     struct file_stat stat;
-    if (vfstat(path, &stat) < 0) {
+    if (vstat(path, &stat) < 0) {
         return NULL;
     }
 
@@ -76,7 +77,7 @@ void *isr80h_command12_system(struct interrupt_frame *frame) {
     }
 
     char privilege[4];
-    if (fgetpriv(path, privilege) < 0) {
+    if (getpriv(path, privilege) < 0) {
         return NULL;
     }
 
@@ -114,16 +115,21 @@ void *isr80h_command14_fork(struct interrupt_frame *frame) {
 
     struct command_argument *arguments = task_virtual_address_to_physical(task_current(), task_get_stack_item(task_current(), 0));
     if (!arguments || !strlen(arguments[0].argument)) {
-        return ERROR(-ERROR_INVALID_ARG);
+        goto err_out;
     }
 
     struct process_credentials *credentials = task_virtual_address_to_physical(task_current(), task_get_stack_item(task_current(), 1));
+    struct process_credentials *new_credentials = NULL;
     if (!credentials) {
-        struct process_credentials new;
-        new.privilege = task_current()->process->privilege;
-        new.uid = task_current()->process->uid;
-        new.gid = task_current()->process->gid;
-        credentials = &new;
+        new_credentials = kzalloc(sizeof(struct process_credentials));
+        if (!new_credentials) {
+            goto err_out;
+        }
+
+        new_credentials->privilege = task_current()->process->privilege;
+        new_credentials->uid = task_current()->process->uid;
+        new_credentials->gid = task_current()->process->gid;
+        credentials = new_credentials;
     }
 
     if (credentials->privilege < task_current()->process->privilege) {
@@ -144,21 +150,21 @@ void *isr80h_command14_fork(struct interrupt_frame *frame) {
 
     char path[MAX_PATH];
     if (get_full_path(task_current()->process->cwd, program_name, path, sizeof(path)) < 0) {
-        return NULL;
+        goto err_out;
     }
 
     struct file_stat stat;
-    if (vfstat(path, &stat) < 0) {
-        return NULL;
+    if (vstat(path, &stat) < 0) {
+        goto err_out;
     }
 
     if (!can_execute(stat.mode, stat.uid, stat.gid, task_current()->process)) {
-        return NULL;
+        goto err_out;
     }
 
     char privilege[4];
-    if (fgetpriv(path, privilege) < 0) {
-        return NULL;
+    if (getpriv(path, privilege) < 0) {
+        goto err_out;
     }
 
     if (task_current()->process->privilege > (privilege[2] - '0')) {
@@ -168,14 +174,14 @@ void *isr80h_command14_fork(struct interrupt_frame *frame) {
     struct process *process = 0;
     int res = process_load_switch(path, &process);
     if (res < 0) {
-        return ERROR(res);
+        goto err_out;
     }
 
     strncpy(process->cwd, task_current()->process->cwd, sizeof(process->cwd) - 1);
 
     res = process_inject_arguments(process, root_command_argument);
     if (res < 0) {
-        return ERROR(res);
+        goto err_out;
     }
 
     process->privilege = credentials->privilege;
@@ -198,7 +204,18 @@ void *isr80h_command14_fork(struct interrupt_frame *frame) {
     task_switch(process->task);
     task_return(&process->task->registers);
 
+    if (new_credentials) {
+        kfree(new_credentials);
+    }
+
     return (void *)res;
+
+err_out:
+    if (new_credentials) {
+        kfree(new_credentials);
+    }
+
+    return NULL;
 }
 
 void *isr80h_command16_get_processes(struct interrupt_frame *frame) {
@@ -260,11 +277,11 @@ void *isr80h_command29_chwd(struct interrupt_frame *frame) {
         return (void *)-ERROR_IO;
     }
 
-    int fd = fopen(clean_path, "r", kernel_file_descriptors);
+    int fd = open(clean_path, "r", kernel_file_descriptors);
     if (!fd) {
         return (void *)-ERROR_IO;
     }
-    fclose(fd, kernel_file_descriptors);
+    close(fd, kernel_file_descriptors);
 
     strncpy(process->cwd, clean_path, sizeof(process->cwd) - 1);
 

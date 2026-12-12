@@ -117,11 +117,15 @@ int kmain(struct bootinfo *bootinfo) {
 
     mkdir("D:/func");
     chmod("D:/func", 0711);
-    fsetpriv("D:/func", "311");
+    setpriv("D:/func", "311");
 
     mkdir("D:/data");
     chmod("D:/data", 0711);
-    fsetpriv("D:/data", "311");
+    setpriv("D:/data", "311");
+    
+    mkdir("D:/proc");
+    chmod("D:/proc", 0711);
+    setpriv("D:/proc", "300");
 
     graphics_init(&default_graphics_info);
     
@@ -165,7 +169,7 @@ int kmain(struct bootinfo *bootinfo) {
     
     disk_set_system_disk(system_disk);
     
-    int fd = fopen("@:/sysro/boot.cfg", "r", kernel_file_descriptors);
+    int fd = open("@:/sysro/boot.cfg", "r", kernel_file_descriptors);
     if (!fd) {
         panic("Could not open config", 1);
     }
@@ -177,7 +181,7 @@ int kmain(struct bootinfo *bootinfo) {
             strncpy(launcher, line + 9, sizeof(launcher));
         }
     }
-    fclose(fd, kernel_file_descriptors);
+    close(fd, kernel_file_descriptors);
 
     klogf("Handing over to launcher\n");
 

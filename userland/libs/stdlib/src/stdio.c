@@ -4,6 +4,15 @@
 #include <string.h>
 #include <memory.h>
 
+extern int open(const char *filename, const char *mode);
+extern void close(int fd);
+extern int read(void *buffer, size_t size, size_t count, int fd);
+extern int stat(int fd, struct file_stat *stat_out);
+extern size_t write(const void *in, size_t size, size_t nmemb, int fd);
+extern int seek(int fd, int offset, FILE_SEEK_MODE whence);
+extern int setpriv(const char *filename, const char *privilege);
+extern int setprom(const char *filename, uint64_t promises);
+
 extern void print(const char *msg);
 
 void prntnum(unsigned long n, int base, char sign, char *outbuf);
@@ -173,6 +182,38 @@ void prntnum(unsigned long num, int base, char sign, char *outbuf)
 
     outbuf[j] = 0;
 
+}
+
+int fopen(const char *filename, const char *mode) {
+    open(filename, mode);
+}
+
+void fclose(int fd) {
+    close(fd);
+}
+
+int fread(void *buffer, size_t size, size_t count, int fd) {
+    read(buffer, size, count, fd);
+}
+
+int fstat(int fd, struct file_stat *stat_out) {
+    stat(fd, stat_out);
+}
+
+size_t fwrite(const void *in, size_t size, size_t nmemb, int fd) {
+    write(in, size, nmemb, fd);
+}
+
+int fseek(int fd, int offset, FILE_SEEK_MODE whence) {
+    seek(fd, offset, whence);
+}
+
+int fsetpriv(const char *filename, const char *privilege) {
+    setpriv(filename, privilege);
+}
+
+int fsetprom(const char *filename, uint64_t promises) {
+    setprom(filename, promises);
 }
 
 char *fgets(char *str, int size, int fd) {

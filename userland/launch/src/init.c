@@ -54,7 +54,6 @@ int main(int argc, char **argv) {
         snprintf(full_path, sizeof(full_path), "%s/%s", services_path, dirent.name);
 
         int service = fopen(full_path, "r");
-        logf("2\n");
         if (!service) {
             logf("Failed to open %s\n", full_path);
             dirent = readdir(services);

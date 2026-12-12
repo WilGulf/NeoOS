@@ -66,6 +66,10 @@ struct process {
     char cwd[MAX_PATH];
     struct task *task;
 
+    char process_ramdir[MAX_PATH];
+    int num_shm;
+    int num_sockets;
+
     struct file_descriptor *process_file_descriptors[MAX_FILE_DESCRIPTORS];
 
     struct process_allocation allocations[MAX_PROGRAM_ALLOCATIONS];

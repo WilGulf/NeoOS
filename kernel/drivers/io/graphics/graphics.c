@@ -165,11 +165,13 @@ void graphics_init(struct graphics_info *graphics_info) {
         FUNCTION_TYPE_FILE,
         NULL,
         NULL,
+        NULL,
         fb0_on_read,
         fb0_on_write,
         "333",
         PROMISE_FB,
-        RAMFS_FLAG_W | RAMFS_FLAG_R
+        033,
+        false
     );
 
     kernel_create_function_ramfile(
@@ -180,10 +182,12 @@ void graphics_init(struct graphics_info *graphics_info) {
         NULL,
         NULL,
         NULL,
+        NULL,
         fb0ctl_on_write,
         "333",
         PROMISE_FB,
-        RAMFS_FLAG_W
+        0333,
+        false
     );
 
     kernel_create_data_ramfile(
@@ -191,7 +195,8 @@ void graphics_init(struct graphics_info *graphics_info) {
         1024,
         "333",
         PROMISE_FB,
-        RAMFS_FLAG_R
+        0333,
+        false
     );
 
     void *data = kernel_get_data_ramfile_data("D:/data/fb0", NULL);

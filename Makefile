@@ -11,8 +11,8 @@ OBJECTS := kernel/loader.o kernel/kmain.o kernel/kernel.o kernel/panic.o \
 	kernel/task/formats/elf.o kernel/task/formats/elf_loader.o \
 	kernel/drivers/disk/disk.o kernel/drivers/disk/disk_streamer.o kernel/drivers/disk/gpt.o \
 	kernel/drivers/fs/file.o kernel/drivers/fs/path_parser.o \
-	kernel/drivers/fs/neofs/neofs.o kernel/drivers/fs/ramfs/ramfs.o \
-	kernel/syscall/isr80h.o kernel/syscall/io.o kernel/syscall/heap.o kernel/syscall/process.o kernel/syscall/promise.o kernel/syscall/privilege.o kernel/syscall/kernel.o kernel/syscall/fs.o kernel/syscall/timer.o \
+	kernel/drivers/fs/neofs/neofs.o kernel/drivers/fs/ramfs/ramfs.o kernel/drivers/fs/ramfs/sockfs.o \
+	kernel/syscall/isr80h.o kernel/syscall/io.o kernel/syscall/heap.o kernel/syscall/process.o kernel/syscall/promise.o kernel/syscall/privilege.o kernel/syscall/kernel.o kernel/syscall/fs.o kernel/syscall/timer.o kernel/syscall/ipc.o \
 	kernel/drivers/io/graphics/graphics.o
 
 #C compiler

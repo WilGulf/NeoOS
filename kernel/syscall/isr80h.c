@@ -9,6 +9,7 @@
 #include "kernel.h"
 #include "fs.h"
 #include "timer.h"
+#include "ipc.h"
 
 void isr80h_register_commands() {
     isr80h_register_command(SYSTEM_COMMAND0_EXIT, isr80h_command0_exit);
@@ -29,20 +30,27 @@ void isr80h_register_commands() {
     //isr80h_register_command(SYSTEM_COMMAND15_FORK_AS, isr80h_command15_fork_as);
     isr80h_register_command(SYSTEM_COMMAND16_GET_PROCESSES, isr80h_command16_get_processes);
     isr80h_register_command(SYSTEM_COMMAND17_TERMINATE_PROCESS, isr80h_command17_terminate_process);
-    isr80h_register_command(SYSTEM_COMMAND18_FOPEN, isr80h_command18_fopen);
-    isr80h_register_command(SYSTEM_COMMAND19_FCLOSE, isr80h_command19_fclose);
-    isr80h_register_command(SYSTEM_COMMAND20_FREAD, isr80h_command20_fread);
-    isr80h_register_command(SYSTEM_COMMAND21_FSTAT, isr80h_command21_fstat);
-    isr80h_register_command(SYSTEM_COMMAND22_FSEEK, isr80h_command22_fseek);
+    isr80h_register_command(SYSTEM_COMMAND18_OPEN, isr80h_command18_open);
+    isr80h_register_command(SYSTEM_COMMAND19_CLOSE, isr80h_command19_close);
+    isr80h_register_command(SYSTEM_COMMAND20_READ, isr80h_command20_read);
+    isr80h_register_command(SYSTEM_COMMAND21_STAT, isr80h_command21_stat);
+    isr80h_register_command(SYSTEM_COMMAND22_SEEK, isr80h_command22_seek);
     isr80h_register_command(SYSTEM_COMMAND23_GET_TICKS_MS, isr80h_command23_get_ticks_ms);
     isr80h_register_command(SYSTEM_COMMAND26_REMOVE, isr80h_command26_remove);
-    isr80h_register_command(SYSTEM_COMMAND27_FWRITE, isr80h_command27_fwrite);
+    isr80h_register_command(SYSTEM_COMMAND27_WRITE, isr80h_command27_write);
     isr80h_register_command(SYSTEM_COMMAND28_READDIR, isr80h_command28_readdir);
     isr80h_register_command(SYSTEM_COMMAND29_CHWD, isr80h_command29_chwd);
     isr80h_register_command(SYSTEM_COMMAND30_GET_CWD, isr80h_command30_cwd);
     isr80h_register_command(SYSTEM_COMMAND31_CREATE, isr80h_command31_create);
     isr80h_register_command(SYSTEM_COMMAND32_MKDIR, isr80h_command32_mkdir);
-    isr80h_register_command(SYSTEM_COMMAND33_FSETPRIV, isr80h_command33_fsetpriv);
-    isr80h_register_command(SYSTEM_COMMAND34_FSETPROM, isr80h_command34_fsetprom);
+    isr80h_register_command(SYSTEM_COMMAND33_SETPRIV, isr80h_command33_setpriv);
+    isr80h_register_command(SYSTEM_COMMAND34_SETPROM, isr80h_command34_setprom);
     isr80h_register_command(SYSTEM_COMMAND35_CHMOD, isr80h_command35_chmod);
+    isr80h_register_command(SYSTEM_COMMAND36_INIT_RAMFILE, isr80h_command36_init_ramfile);
+    isr80h_register_command(SYSTEM_COMMAND37_ADDFD, isr80h_command37_addfd);
+    isr80h_register_command(SYSTEM_COMMAND38_SOCKET, isr80h_command38_socket);
+    isr80h_register_command(SYSTEM_COMMAND39_BIND, isr80h_command39_bind);
+    isr80h_register_command(SYSTEM_COMMAND40_ACCEPT, isr80h_command40_accept);
+    isr80h_register_command(SYSTEM_COMMAND41_CONNECT, isr80h_command41_connect);
+    isr80h_register_command(SYSTEM_COMMAND42_SERVER, isr80h_command42_server);
 }

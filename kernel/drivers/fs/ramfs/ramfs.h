@@ -28,12 +28,15 @@ enum {
 #define RAMFS_FLAG_W 0b010
 #define RAMFS_FLAG_X 0b100
 
+typedef void (*FUNCTION_RAMFILE_REMOVE)(void *private);
 typedef int (*FUNCTION_RAMFILE_OPEN)(void *private);
 typedef int (*FUNCTION_RAMFILE_CLOSE)(void *private);
 typedef int (*FUNCTION_RAMFILE_READ)(void *private, uint64_t offset, uint64_t size, uint64_t nmemb, char *out);
 typedef int (*FUNCTION_RAMFILE_WRITE)(void *private, uint64_t offset, uint64_t size, uint64_t nmemb, const char *in);
 
 struct ramfs_file {
+    kbool hidden;
+
     char name[RAMFS_MAX_NAME];
 
     uint8_t permissions_owner;
@@ -61,15 +64,22 @@ struct ramfs_file {
     //RAMFILE_TYPE_FUNCTION
     void *private;
     FUNCTION_TYPE function_type;
+    FUNCTION_RAMFILE_REMOVE remove;
     FUNCTION_RAMFILE_OPEN open;
     FUNCTION_RAMFILE_CLOSE close;
     FUNCTION_RAMFILE_READ read;
     FUNCTION_RAMFILE_WRITE write;
 };
 
+struct ramfs_file_descriptor {
+    FILE_MODE mode;
+    uint64_t pos;
+    struct ramfs_file *file;
+};
+
 //ONLY USED BY KERNEL TO INTERRACT WITH THE FILESYSTEM
-int kernel_create_function_ramfile(const char *path, void *priv, size_t size, FUNCTION_TYPE type, FUNCTION_RAMFILE_OPEN open_function, FUNCTION_RAMFILE_CLOSE close_function, FUNCTION_RAMFILE_READ read_function, FUNCTION_RAMFILE_WRITE write_function, char *privilege_req, uint64_t promise_req, uint8_t flags);
-int kernel_create_data_ramfile(const char *path, size_t filesize, char *privilege_req, uint64_t promise_req, uint8_t flags);
+int kernel_create_function_ramfile(const char *path, void *priv, size_t size, FUNCTION_TYPE type, FUNCTION_RAMFILE_REMOVE remove, FUNCTION_RAMFILE_OPEN open_function, FUNCTION_RAMFILE_CLOSE close_function, FUNCTION_RAMFILE_READ read_function, FUNCTION_RAMFILE_WRITE write_function, char *privilege_req, uint64_t promise_req, uint16_t mode, kbool hidden);
+int kernel_create_data_ramfile(const char *path, size_t filesize, char *privilege_req, uint64_t promise_req, uint16_t mode, kbool hidden);
 void  *kernel_get_data_ramfile_data(const char *path, size_t *size_out);
 
 #endif

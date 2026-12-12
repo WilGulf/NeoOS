@@ -141,9 +141,11 @@ int process_terminate(struct process *process) {
 
     for (int i = 0; i < MAX_FILE_DESCRIPTORS; i++) {
         if (process->process_file_descriptors[i]) {
-            fclose(process->process_file_descriptors[i]->index, process->process_file_descriptors);
+            close(process->process_file_descriptors[i]->index, process->process_file_descriptors);
         }
     }
+
+    remove(process->process_ramdir);
 
     return 0;
 }
@@ -293,14 +295,14 @@ static int process_load_binary(const char *filename, struct process *process) {
     void *program_data_ptr = 0x00;
 
     int res = 0;
-    int fd = fopen(filename, "r", kernel_file_descriptors);
+    int fd = open(filename, "r", kernel_file_descriptors);
     if (!fd) {
         res = -ERROR_IO;
         goto out;
     }
 
     struct file_stat stat;
-    res = fstat(fd, &stat, kernel_file_descriptors);
+    res = vstat(filename, &stat);
     if (res != ALL_OK) {
         goto out;
     }
@@ -311,7 +313,7 @@ static int process_load_binary(const char *filename, struct process *process) {
         goto out;
     }
 
-    if (fread(program_data_ptr, stat.size, 1, fd, kernel_file_descriptors) != 1) {
+    if (read(program_data_ptr, stat.size, 1, fd, kernel_file_descriptors) != 1) {
         res = -ERROR_IO;
         goto out;
     }
@@ -327,7 +329,7 @@ out:
         }
     }
 
-    fclose(fd, kernel_file_descriptors);
+    close(fd, kernel_file_descriptors);
     return res;
 }
 
@@ -452,6 +454,16 @@ int process_load_for_slot(const char *filename, struct process **process, int pr
     strncpy(_process->filename, filename, sizeof(_process->filename));
     _process->id = process_slot;
 
+    char directory[MAX_PATH];
+    snprintf(directory, sizeof(directory), "D:/proc/%d", _process->id);
+
+    if (mkdir(directory) < 0) {
+        res = -ERROR_IO;
+        goto out;
+    }
+
+    strncpy(_process->process_ramdir, directory, sizeof(_process->process_ramdir));
+
     _process->task = task_new(_process);
     if (ISERR(_process->task)) {
         res = ERROR_I(_process->task);
@@ -471,6 +483,7 @@ out:
     if (ISERR(res)) {
         if (_process) {
             process_memory_free(_process);
+            remove(_process->process_ramdir);
             _process = NULL;
             *process = NULL;
         }

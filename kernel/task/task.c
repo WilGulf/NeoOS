@@ -89,6 +89,45 @@ int task_switch(struct task *task) {
     return 0;
 }
 
+int copy_from_task(struct task *task, void *virt, void *phys, int max) {
+    if (max >= PAGE_SIZE) {
+        return -ERROR_INVALID_ARG;
+    }
+
+    int res = 0;
+    char *tmp = kzalloc(max);
+    if (!tmp) {
+        res = -ERROR_NO_MEM;
+        goto out;
+    }
+
+    void *phys_tmp = paging_get_physical_address(kernel_descriptor(), tmp);
+    struct paging_descriptor *task_desc = task->paging_desc;
+    struct paging_descriptor_entry old_entry;
+    memcpy(&old_entry, paging_get(task_desc, phys_tmp), sizeof(struct paging_descriptor_entry));
+
+    int old_entry_flags = 0;
+    old_entry_flags |= old_entry.read_write | old_entry.present | old_entry.user_supervisor;
+    
+    paging_map(task_desc, phys_tmp, phys_tmp, PAGING_IS_WRITEABLE | PAGING_IS_PRESENT | PAGING_ACCESS_FROM_ALL);
+
+    task_page_task(task);
+
+    memcpy(tmp, virt, max);
+
+    kernel_page();
+
+    memcpy(phys, tmp, max);
+
+    paging_map(task_desc, phys_tmp, (void *)(uint64_t)(old_entry.address << 12), old_entry_flags);
+out:
+    if (tmp) {
+        kfree(tmp);
+    }
+
+    return res;
+}
+
 int copy_string_from_task(struct task *task, void *virt, void *phys, int max) {
     if (max >= PAGE_SIZE) {
         return -ERROR_INVALID_ARG;

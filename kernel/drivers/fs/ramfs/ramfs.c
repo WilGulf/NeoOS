@@ -2,6 +2,7 @@
 
 #include "../file.h"
 #include "../../disk/disk.h"
+#include "../../io/io.h"
 #include "../../../include/stdint.h"
 #include "../../../include/status.h"
 #include "../../../include/util.h"
@@ -50,12 +51,6 @@ struct filesystem ramfs = {
     .file_set_required_privilege = ramfs_set_file_privilege,
     .file_required_promises = ramfs_get_file_promise_needs,
     .file_set_required_promises = ramfs_set_file_promise_needs,
-};
-
-struct ramfs_file_descriptor {
-    FILE_MODE mode;
-    uint64_t pos;
-    struct ramfs_file *file;
 };
 
 static struct ramfs_file *ramfs_root;
@@ -200,6 +195,10 @@ int ramfs_remove_file(struct ramfs_file *file) {
 
         return ALL_OK;
     } else if (file->type == RAMFILE_TYPE_FUNCTIONS) {
+        if (file->remove) {
+            file->remove(file->private);
+        }
+        
         kfree(file);
         return ALL_OK;
     } else if (file->type == RAMFILE_TYPE_DIR) {
@@ -222,13 +221,15 @@ int kernel_create_function_ramfile(
     void *priv,
     size_t size,
     FUNCTION_TYPE type,
+    FUNCTION_RAMFILE_REMOVE remove_function,
     FUNCTION_RAMFILE_OPEN open_function,
     FUNCTION_RAMFILE_CLOSE close_function,
     FUNCTION_RAMFILE_READ read_function,
     FUNCTION_RAMFILE_WRITE write_function,
     char *privilege_req,
     uint64_t promise_req,
-    uint8_t flags
+    uint16_t mode,
+    kbool hidden
 ) {
     struct path_root *root_path = parse_path(path);
     if (!root_path || root_path->drive_id != 'D') {
@@ -244,10 +245,12 @@ int kernel_create_function_ramfile(
         return -ERROR_IO;
     }
 
+    file->hidden = hidden;
     file->type = RAMFILE_TYPE_FUNCTIONS;
     file->function_type = type;
     file->private = priv;
     file->size = size;
+    file->remove = remove_function;
     file->open = open_function;
     file->close = close_function;
     file->read = read_function;
@@ -256,11 +259,19 @@ int kernel_create_function_ramfile(
     file->privilege_requirement_write = privilege_req[1] - '0';
     file->privilege_requirement_execute = privilege_req[2] - '0';
     file->promise_requirement = promise_req;
+
+    uint8_t owner = (mode >> 6) & 7;
+    uint8_t group = (mode >> 3) & 7;
+    uint8_t other = mode & 7;
+
+    file->permissions_owner = owner;
+    file->permissions_group = group;
+    file->permissions_other = other;
     
     return ALL_OK;
 }
 
-int kernel_create_data_ramfile(const char *path, size_t filesize, char *privilege_req, uint64_t promise_req, uint8_t flags) {
+int kernel_create_data_ramfile(const char *path, size_t filesize, char *privilege_req, uint64_t promise_req, uint16_t mode, kbool hidden) {
     struct path_root *root_path = parse_path(path);
     if (!root_path || root_path->drive_id != 'D') {
         path_parser_free(root_path);
@@ -275,6 +286,7 @@ int kernel_create_data_ramfile(const char *path, size_t filesize, char *privileg
         return -ERROR_IO;
     }
 
+    file->hidden = hidden;
     file->type = RAMFILE_TYPE_DATA;
     
     file->size = filesize;
@@ -287,6 +299,14 @@ int kernel_create_data_ramfile(const char *path, size_t filesize, char *privileg
     file->privilege_requirement_write = privilege_req[1] - '0';
     file->privilege_requirement_execute = privilege_req[2] - '0';
     file->promise_requirement = promise_req;
+
+    uint8_t owner = (mode >> 6) & 7;
+    uint8_t group = (mode >> 3) & 7;
+    uint8_t other = mode & 7;
+
+    file->permissions_owner = owner;
+    file->permissions_group = group;
+    file->permissions_other = other;
     
     return ALL_OK;    
 }
@@ -381,18 +401,20 @@ void *ramfs_open(struct disk *disk, struct path_part *path, FILE_MODE mode) {
         return (void *)-ERROR_BAD_PATH;
     }
 
+    struct ramfs_file_descriptor *desc = kzalloc(sizeof(struct ramfs_file_descriptor));
+    if (!desc) {
+        return NULL;
+    }
+
     if (file->type == RAMFILE_TYPE_FUNCTIONS && file->open) {
         if (file->open(file->private) < 0) {
+            kfree(desc);
             return (void *)-ERROR_IO;
         }
     }
 
     if (mode == FILE_MODE_APPEND) {
-        return NULL;
-    }
-
-    struct ramfs_file_descriptor *desc = kzalloc(sizeof(struct ramfs_file_descriptor));
-    if (!desc) {
+        kfree(desc);
         return NULL;
     }
 
@@ -434,16 +456,20 @@ int ramfs_read(struct disk *disk, void *descriptor, uint64_t size, uint64_t nmem
             return -ERROR_IO;
         }
 
-        if (desc->pos >= file->size) {
-            return 0;
-        }
-
         uint64_t to_read = size * nmemb;
-        if (to_read > (file->size - desc->pos)) {
-            to_read = (file->size - desc->pos);
+
+        if (file->function_type == FUNCTION_TYPE_FILE) {
+            if (desc->pos >= file->size) {
+                return 0;
+            }
+
+            if (to_read > (file->size - desc->pos)) {
+                to_read = (file->size - desc->pos);
+            }   
         }
 
         int res = file->read(file->private, desc->pos, 1, to_read, out_ptr);
+        
         if (res > 0 && file->function_type == FUNCTION_TYPE_FILE) {
             desc->pos += res;
         }
@@ -525,9 +551,6 @@ int ramfs_seek(struct disk *disk, void *descriptor, uint64_t offset, FILE_SEEK_M
 int ramfs_write(struct disk *disk, void *descriptor, uint64_t size, uint64_t nmemb, const char *in) {
     (void)disk;
     struct ramfs_file_descriptor *desc = (struct ramfs_file_descriptor *)descriptor;
-    if (desc->mode != FILE_MODE_WRITE && desc->mode != FILE_MODE_APPEND && desc->mode != FILE_MODE_READWRITE) {
-        return -ERROR_IO;
-    }
     
     struct ramfs_file *file = desc->file;
     if (!file) {
@@ -553,16 +576,20 @@ int ramfs_write(struct disk *disk, void *descriptor, uint64_t size, uint64_t nme
             return -ERROR_IO;
         }
 
-        if (desc->pos >= file->size) {
-            return 0;
-        }
-
         uint64_t to_write = size * nmemb;
-        if (to_write > (file->size - desc->pos)) {
-            to_write = (file->size - desc->pos);
+
+        if (file->function_type == FUNCTION_TYPE_FILE) {
+            if (desc->pos >= file->size) {
+                return 0;
+            }
+
+            if (to_write > (file->size - desc->pos)) {
+                to_write = (file->size - desc->pos);
+            }
         }
 
         int res = file->write(file->private, desc->pos, 1, to_write, in);
+
         if (res > 0 && file->function_type == FUNCTION_TYPE_FILE) {
             desc->pos += res;
         }
@@ -654,6 +681,10 @@ struct dirent ramfs_readdir(struct disk *disk, void *private) {
     kbool found = false;
     struct ramfs_file *current = dir->first_child;
     while (current) {
+        if (current->hidden) {
+            continue;
+        }
+        
         if (i == desc->pos) {
             found = true;
             break;

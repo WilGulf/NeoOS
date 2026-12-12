@@ -39,7 +39,7 @@ void clear();
 int fopen(const char *filename, const char *mode);
 void fclose(int fd);
 int fread(void *buffer, size_t size, size_t count, int fd);
-int fstat(int fd, struct file_stat *stat);
+int fstat(int fd, struct file_stat *stat_out);
 size_t fwrite(const void *in, size_t size, size_t nmemb, int fd);
 int remove(const char *filename);
 int create(const char *filename);

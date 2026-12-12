@@ -82,7 +82,16 @@ int sprintf(char *out, char *fmt, ...) {
 }
 
 int snprintf(char *out, size_t len, char *fmt, ...) {
-    
+    char message[1024];
+
+    va_list args;
+    va_start(args, fmt);
+    vsprintf(message, fmt, args);
+    va_end(args);
+
+    memcpy(out, message, len);
+
+    return 0;
 }
 
 int klogf(const char *fmt, ...) {

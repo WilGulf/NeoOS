@@ -12,6 +12,7 @@
 #include "../drivers/io/io.h"
 #include "../drivers/fs/path_parser.h"
 #include "../kernel.h"
+#include "../memory/kheap.h"
 
 kbool can_read(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, struct process *process) {
     if (process->uid == 0) {
@@ -73,7 +74,7 @@ kbool can_execute(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, 
     return (other & 0b100);
 }
 
-void *isr80h_command18_fopen(struct interrupt_frame *frame) {
+void *isr80h_command18_open(struct interrupt_frame *frame) {
     check_process_promise(task_current()->process, PROMISE_FS);
 
     int fd = 0;
@@ -96,12 +97,12 @@ void *isr80h_command18_fopen(struct interrupt_frame *frame) {
     }
 
     char privilege[4];
-    if (fgetpriv(filename, privilege) < 0) {
+    if (getpriv(filename, privilege) < 0) {
         return NULL;
     }
 
     struct file_stat stat;
-    if (vfstat(filename, &stat) < 0) {
+    if (vstat(filename, &stat) < 0) {
         return NULL;
     }
 
@@ -139,7 +140,7 @@ void *isr80h_command18_fopen(struct interrupt_frame *frame) {
     }
 
     uint64_t req_prom = 0;
-    if (fgetprom(filename, &req_prom) < 0) {
+    if (getprom(filename, &req_prom) < 0) {
         return NULL;
     }
 
@@ -147,44 +148,44 @@ void *isr80h_command18_fopen(struct interrupt_frame *frame) {
         promise_broken(task_current()->process);
     }
 
-    fd = fopen(filename, mode_str, task_current()->process->process_file_descriptors);
+    fd = open(filename, mode_str, task_current()->process->process_file_descriptors);
 
     return (void *)fd;
 }
 
-void *isr80h_command19_fclose(struct interrupt_frame *frame) {
+void *isr80h_command19_close(struct interrupt_frame *frame) {
     int fd = (int)task_get_stack_item(task_current(), 0);
-    fclose(fd, task_current()->process->process_file_descriptors);
+    close(fd, task_current()->process->process_file_descriptors);
     return 0;
 }
 
-void *isr80h_command20_fread(struct interrupt_frame *frame) {
+void *isr80h_command20_read(struct interrupt_frame *frame) {
     void *out = task_get_stack_item(task_current(), 0);
     size_t size = (size_t)task_get_stack_item(task_current(), 1);
     size_t count = (size_t)task_get_stack_item(task_current(), 2);
     int fd = (int)task_get_stack_item(task_current(), 3);
     
     task_page();
-    int res = fread(out, size, count, fd, task_current()->process->process_file_descriptors);
+    int res = read(out, size, count, fd, task_current()->process->process_file_descriptors);
     kernel_page();
     return (void *)res;
 }
 
-void *isr80h_command21_fstat(struct interrupt_frame *frame) {
+void *isr80h_command21_stat(struct interrupt_frame *frame) {
     int fd = (int)task_get_stack_item(task_current(), 0);
     void *out = task_get_stack_item(task_current(), 1);
     task_page();
-    fstat(fd, out, task_current()->process->process_file_descriptors);
+    stat(fd, out, task_current()->process->process_file_descriptors);
     kernel_page();
     return (void *)0;
 }
 
-void *isr80h_command22_fseek(struct interrupt_frame *frame) {
+void *isr80h_command22_seek(struct interrupt_frame *frame) {
     int fd = (int)task_get_stack_item(task_current(), 0);
     int offset = (int)task_get_stack_item(task_current(), 1);
     int mode = (int)task_get_stack_item(task_current(), 2);
     task_page();
-    fseek(fd, offset, mode, task_current()->process->process_file_descriptors);
+    seek(fd, offset, mode, task_current()->process->process_file_descriptors);
     kernel_page();
     return (void *)0;
 }
@@ -202,7 +203,7 @@ void *isr80h_command26_remove(struct interrupt_frame *frame) {
     }
 
     char privilege[4];
-    if (fgetpriv(filename, privilege) < 0) {
+    if (getpriv(filename, privilege) < 0) {
         return NULL;
     }
 
@@ -211,7 +212,7 @@ void *isr80h_command26_remove(struct interrupt_frame *frame) {
     }
 
     uint64_t req_prom = 0;
-    if (fgetprom(filename, &req_prom) < 0) {
+    if (getprom(filename, &req_prom) < 0) {
         return NULL;
     }
 
@@ -227,15 +228,16 @@ void *isr80h_command26_remove(struct interrupt_frame *frame) {
     return (void *)res;
 }
 
-void *isr80h_command27_fwrite(struct interrupt_frame *frame) {
+void *isr80h_command27_write(struct interrupt_frame *frame) {
     void *in = task_get_stack_item(task_current(), 0);
     size_t size = (size_t)task_get_stack_item(task_current(), 1);
     size_t count = (size_t)task_get_stack_item(task_current(), 2);
     int fd = (int)task_get_stack_item(task_current(), 3);
     
     task_page();
-    int res = fwrite(in, size, count, fd, task_current()->process->process_file_descriptors);
+    int res = write(in, size, count, fd, task_current()->process->process_file_descriptors);
     kernel_page();
+
     return (void *)res;
 }
 
@@ -273,7 +275,7 @@ void *isr80h_command31_create(struct interrupt_frame *frame) {
     }
 
     char privilege[4];
-    if (fgetpriv(parent_dir, privilege) < 0) {
+    if (getpriv(parent_dir, privilege) < 0) {
         return (void *)-ERROR_IO;
     }
 
@@ -282,7 +284,7 @@ void *isr80h_command31_create(struct interrupt_frame *frame) {
     }
 
     uint64_t req_prom = 0;
-    if (fgetprom(parent_dir, &req_prom) < 0) {
+    if (getprom(parent_dir, &req_prom) < 0) {
         return (void *)-ERROR_IO;
     }
 
@@ -296,7 +298,7 @@ void *isr80h_command31_create(struct interrupt_frame *frame) {
     memset(new_privilege, (char)(task_current()->process->privilege + '0'), sizeof(new_privilege));
     
     if (res == 0) {
-        fsetpriv(filename, new_privilege);
+        setpriv(filename, new_privilege);
     }
 
     return (void *)res;
@@ -324,7 +326,7 @@ void *isr80h_command32_mkdir(struct interrupt_frame *frame) {
     }
 
     char privilege[4];
-    if (fgetpriv(parent_dir, privilege) < 0) {
+    if (getpriv(parent_dir, privilege) < 0) {
         return NULL;
     }
 
@@ -333,7 +335,7 @@ void *isr80h_command32_mkdir(struct interrupt_frame *frame) {
     }
 
     uint64_t req_prom = 0;
-    if (fgetprom(parent_dir, &req_prom) < 0) {
+    if (getprom(parent_dir, &req_prom) < 0) {
         return NULL;
     }
 
@@ -347,13 +349,13 @@ void *isr80h_command32_mkdir(struct interrupt_frame *frame) {
     memset(new_privilege, (char)(task_current()->process->privilege + '0'), sizeof(new_privilege));
 
     if (res == 0) {
-        fsetpriv(dirpath, new_privilege);
+        setpriv(dirpath, new_privilege);
     }
 
     return (void *)res;
 }
 
-void *isr80h_command33_fsetpriv(struct interrupt_frame *frame) {
+void *isr80h_command33_setpriv(struct interrupt_frame *frame) {
     check_process_promise(task_current()->process, PROMISE_FS);
 
     if (task_current()->process->privilege != 0) {
@@ -374,10 +376,10 @@ void *isr80h_command33_fsetpriv(struct interrupt_frame *frame) {
         return NULL;
     }
 
-    return (void *)fsetpriv(filename, privilege);
+    return (void *)setpriv(filename, privilege);
 }
 
-void *isr80h_command34_fsetprom(struct interrupt_frame *frame) {
+void *isr80h_command34_setprom(struct interrupt_frame *frame) {
     check_process_promise(task_current()->process, PROMISE_FS);
 
     void *user_space_path_buffer = task_get_stack_item(task_current(), 0);
@@ -391,7 +393,7 @@ void *isr80h_command34_fsetprom(struct interrupt_frame *frame) {
         return NULL;
     }
 
-    return (void *)fsetprom(filename, new_promises);
+    return (void *)setprom(filename, new_promises);
 }
 
 void *isr80h_command35_chmod(struct interrupt_frame *frame) {
@@ -409,7 +411,7 @@ void *isr80h_command35_chmod(struct interrupt_frame *frame) {
     }
 
     struct file_stat stat;
-    if (vfstat(filename, &stat) < 0) {
+    if (vstat(filename, &stat) < 0) {
         return NULL;
     }
 
@@ -422,4 +424,15 @@ void *isr80h_command35_chmod(struct interrupt_frame *frame) {
     }
 
     return (void *)-ERROR_IO;
+}
+
+void *isr80h_command37_addfd(struct interrupt_frame *frame) {
+    void *fd = task_get_stack_item(task_current(), 0);
+    if (!fd) {
+        return NULL;
+    }
+
+    int res = addfd(fd, task_current()->process->process_file_descriptors);
+
+    return (void *)res;
 }

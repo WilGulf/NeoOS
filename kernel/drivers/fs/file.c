@@ -100,13 +100,22 @@ static int file_new_descriptor(struct file_descriptor *file_descriptors[MAX_FILE
     return res;
 }
 
-static struct file_descriptor *file_get_descriptor(struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS], int fd) {
+struct file_descriptor *file_get_descriptor(struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS], int fd) {
     if (fd <= 0 || fd > MAX_FILE_DESCRIPTORS) {
         return 0;
     }
 
     int i = fd - 1;
     return file_descriptors[i];
+}
+
+struct file_descriptor_file *file_get_descriptor_file(struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS], int fd) {
+    if (fd <= 0 || fd > MAX_FILE_DESCRIPTORS) {
+        return 0;
+    }
+
+    int i = fd - 1;
+    return file_descriptors[i]->open_file;
 }
 
 struct filesystem *fs_resolve(struct disk *disk) {
@@ -137,7 +146,7 @@ FILE_MODE file_get_mode_by_string(const char *str) {
     return mode;
 }
 
-int fopen(const char *filename, const char *mode_str, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {    
+int open(const char *filename, const char *mode_str, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {    
     int res = 0;
     struct disk *disk = 0;
     FILE_MODE mode = FILE_MODE_INVALID;
@@ -223,7 +232,7 @@ out:
     return res;
 }
 
-int faddfd(struct file_descriptor_file *fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
+int addfd(struct file_descriptor_file *fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
     int res = 0;
     struct file_descriptor *desc = 0;
 
@@ -249,7 +258,7 @@ out:
     return res;
 }
 
-int fseek(int fd, int offset, FILE_SEEK_MODE whence, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
+int seek(int fd, int offset, FILE_SEEK_MODE whence, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
     int res = 0;
     struct file_descriptor *desc = file_get_descriptor(file_descriptors, fd);
     if (!desc) {
@@ -262,7 +271,7 @@ out:
     return res;
 }
  
-int fread(void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
+int read(void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
     int res = 0;
     if (size == 0 || nmemb == 0 || fd < 1) {
         res = -ERROR_INVALID_ARG;
@@ -280,7 +289,7 @@ out:
     return res;
 }
 
-int fstat(int fd, struct file_stat *stat, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
+int stat(int fd, struct file_stat *stat, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
     int res = 0;
     struct file_descriptor *desc = file_get_descriptor(file_descriptors, fd);
     if (!desc) {
@@ -293,7 +302,7 @@ out:
     return res;
 }
 
-int vfstat(const char *filename, struct file_stat *stat) {
+int vstat(const char *filename, struct file_stat *stat) {
     struct disk *disk = 0;
 
     struct path_root *root_path = parse_path(filename);
@@ -319,15 +328,17 @@ int vfstat(const char *filename, struct file_stat *stat) {
     return res;
 }
 
-int fwrite(const void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
+int write(const void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
     int res = 0;
-    if (size == 0 || nmemb == 0 || fd < 1) {
+    if (size == 0 || nmemb == 0 || fd <= 0) {
+        kprintf("no arg wrong\n");
         res = -ERROR_INVALID_ARG;
         goto out;
     }
 
     struct file_descriptor *desc = file_get_descriptor(file_descriptors, fd);
     if (!desc) {
+        kprintf("no file desc\n");
         res = -ERROR_INVALID_ARG;
         goto out;
     }
@@ -369,7 +380,7 @@ int remove(const char *filename) {
     return res;
 }
 
-int fclose(int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
+int close(int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]) {
     int res = 0;
     struct file_descriptor *desc = file_get_descriptor(file_descriptors, fd);
     if (!desc) {
@@ -410,7 +421,7 @@ char *fgets(char *str, int size, int fd, struct file_descriptor *file_descriptor
     while (i < size - 1) {
         char c;
         
-        if (fread(&c, 1, 1, fd, file_descriptors) != 1) {
+        if (read(&c, 1, 1, fd, file_descriptors) != 1) {
             if (i == 0) {
                 return 0;
             }
@@ -491,7 +502,7 @@ int mkdir(const char *filename) {
     return res;
 }
 
-int fgetpriv(const char *filename, char *privilege_out) {
+int getpriv(const char *filename, char *privilege_out) {
     struct disk *disk = NULL;
 
     struct path_root *root_path = parse_path(filename);
@@ -516,7 +527,7 @@ int fgetpriv(const char *filename, char *privilege_out) {
     return res;
 }
 
-int fsetpriv(const char *filename, const char *privilege) {
+int setpriv(const char *filename, const char *privilege) {
     struct disk *disk = NULL;
 
     struct path_root *root_path = parse_path(filename);
@@ -541,7 +552,7 @@ int fsetpriv(const char *filename, const char *privilege) {
     return res;
 }
 
-int fgetprom(const char *filename, uint64_t *promises_out) {
+int getprom(const char *filename, uint64_t *promises_out) {
     struct disk *disk = NULL;
 
     struct path_root *root_path = parse_path(filename);
@@ -566,7 +577,7 @@ int fgetprom(const char *filename, uint64_t *promises_out) {
     return res;
 }
 
-int fsetprom(const char *filename, uint64_t promises) {
+int setprom(const char *filename, uint64_t promises) {
     struct disk *disk = NULL;
 
     struct path_root *root_path = parse_path(filename);
@@ -596,15 +607,18 @@ int chmod(const char *filename, uint16_t mode) {
 
     struct path_root *root_path = parse_path(filename);
     if (!root_path) {
+        path_parser_free(root_path);
         return -ERROR_INVALID_ARG;
     }
 
     disk = disk_get(root_path->drive_id);
     if (!disk) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
 
     if (!disk->filesystem) {
+        path_parser_free(root_path);
         return -ERROR_IO;
     }
 

@@ -120,8 +120,8 @@ kill:
     add rsp, 8
     ret
 
-global fopen:function
-fopen:
+global open:function
+open:
     push qword rsi
     push qword rdi
     mov rax, 18
@@ -129,16 +129,16 @@ fopen:
     add rsp, 16
     ret
 
-global fclose:function
-fclose:
+global close:function
+close:
     push qword rdi
     mov rax, 19
     int 0x80
     add rsp, 8
     ret
 
-global fread:function
-fread:
+global read:function
+read:
     push qword rcx
     push qword rdx
     push qword rsi
@@ -148,8 +148,8 @@ fread:
     add rsp, 32
     ret
 
-global fstat:function
-fstat:
+global stat:function
+stat:
     push qword rsi
     push qword rdi
     mov rax, 21
@@ -157,8 +157,8 @@ fstat:
     add rsp, 16
     ret
 
-global fseek:function
-fseek:
+global seek:function
+seek:
     push qword rdx
     push qword rsi
     push qword rdi
@@ -181,8 +181,8 @@ remove:
     add rsp, 8
     ret
 
-global fwrite:function
-fwrite:
+global write:function
+write:
     push qword rcx
     push qword rdx
     push qword rsi
@@ -234,8 +234,8 @@ mkdir:
     add rsp, 8
     ret
 
-global fsetpriv:function
-fsetpriv:
+global setpriv:function
+setpriv:
     push qword rsi
     push qword rdi
     mov rax, 33
@@ -243,8 +243,8 @@ fsetpriv:
     add rsp, 16
     ret
 
-global fsetprom:function
-fsetprom:
+global setprom:function
+setprom:
     push qword rsi
     push qword rdi
     mov rax, 34
@@ -257,6 +257,55 @@ chmod:
     push qword rsi
     push qword rdi
     mov rax, 35
+    int 0x80
+    add rsp, 16
+    ret
+
+global init_ramfile:function
+init_ramfile:
+    push qword rdi
+    mov rax, 36
+    int 0x80
+    add rsp, 8
+    ret
+
+global socket:function
+socket:
+    mov rax, 38
+    int 0x80
+    ret
+
+global bind:function
+bind:
+    push qword rsi
+    push qword rdi
+    mov rax, 39
+    int 0x80
+    add rsp, 16
+    ret
+
+global accept:function
+accept:
+    push qword rdi
+    mov rax,40
+    int 0x80
+    add rsp, 8
+    ret
+
+global connect:function
+connect:
+    push qword rsi
+    push qword rdi
+    mov rax, 41
+    int 0x80
+    add rsp, 16
+    ret
+
+global server:function
+server:
+    push qword rsi
+    push qword rdi
+    mov rax, 42
     int 0x80
     add rsp, 16
     ret

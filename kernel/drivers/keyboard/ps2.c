@@ -85,11 +85,13 @@ int ps2_keyboard_init() {
         FUNCTION_TYPE_STREAM,
         NULL,
         NULL,
+        NULL,
         ps2_on_read,
         NULL,
         "333",
         PROMISE_INPUT,
-        RAMFS_FLAG_R
+        RAMFS_FLAG_R,
+        false
     );
 
     return 0;

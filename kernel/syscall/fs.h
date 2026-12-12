@@ -10,19 +10,20 @@ kbool can_read(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, str
 kbool can_write(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, struct process *process);
 kbool can_execute(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, struct process *process);
 
-void *isr80h_command18_fopen(struct interrupt_frame *frame);
-void *isr80h_command19_fclose(struct interrupt_frame *frame);
-void *isr80h_command20_fread(struct interrupt_frame *frame);
-void *isr80h_command21_fstat(struct interrupt_frame *frame);
-void *isr80h_command22_fseek(struct interrupt_frame *frame);
-void *isr80h_command27_fwrite(struct interrupt_frame *frame);
+void *isr80h_command18_open(struct interrupt_frame *frame);
+void *isr80h_command19_close(struct interrupt_frame *frame);
+void *isr80h_command20_read(struct interrupt_frame *frame);
+void *isr80h_command21_stat(struct interrupt_frame *frame);
+void *isr80h_command22_seek(struct interrupt_frame *frame);
+void *isr80h_command27_write(struct interrupt_frame *frame);
 void *isr80h_command26_remove(struct interrupt_frame *frame);
 void *isr80h_command28_readdir(struct interrupt_frame *frame);
 void *isr80h_command31_create(struct interrupt_frame *frame);
 void *isr80h_command32_mkdir(struct interrupt_frame *frame);
 void *isr80h_command35_chmod(struct interrupt_frame *frame);
 
-void *isr80h_command33_fsetpriv(struct interrupt_frame *frame);
-void *isr80h_command34_fsetprom(struct interrupt_frame *frame);
+void *isr80h_command33_setpriv(struct interrupt_frame *frame);
+void *isr80h_command34_setprom(struct interrupt_frame *frame);
+void *isr80h_command37_addfd(struct interrupt_frame *frame);
 
 #endif

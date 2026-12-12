@@ -143,24 +143,27 @@ void dev_init();
 
 FILE_MODE file_get_mode_by_string(const char *str);
 
-int fopen(const char *filename, const char *mode_str, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
-int faddfd(struct file_descriptor_file *fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
-int fseek(int fd, int offset, FILE_SEEK_MODE whence, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
-int fread(void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
-int fstat(int fd, struct file_stat *stat, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
-int vfstat(const char *filename, struct file_stat *stat);
-int fwrite(const void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
-int fclose(int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
+struct file_descriptor *file_get_descriptor(struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS], int fd);
+struct file_descriptor_file *file_get_descriptor_file(struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS], int fd);
+
+int open(const char *filename, const char *mode_str, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
+int addfd(struct file_descriptor_file *fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
+int seek(int fd, int offset, FILE_SEEK_MODE whence, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
+int read(void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
+int stat(int fd, struct file_stat *stat, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
+int vstat(const char *filename, struct file_stat *stat);
+int write(const void *ptr, uint32_t size, uint32_t nmemb, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
+int close(int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 char *fgets(char *str, int size, int fd, struct file_descriptor *file_descriptors[MAX_FILE_DESCRIPTORS]);
 int create(const char *filename);
 int mkdir(const char *filename);
 
 int chmod(const char *filename, uint16_t mode);
 
-int fgetpriv(const char *filename, char *privilege_out);
-int fsetpriv(const char *filename, const char *privilege);
-int fgetprom(const char *filename, uint64_t *promises_out);
-int fsetprom(const char *filename, uint64_t promises);
+int getpriv(const char *filename, char *privilege_out);
+int setpriv(const char *filename, const char *privilege);
+int getprom(const char *filename, uint64_t *promises_out);
+int setprom(const char *filename, uint64_t promises);
 
 int remove(const char *filename);
 
