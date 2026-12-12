@@ -1,8 +1,6 @@
 #include "memory.h"
 
-typedef unsigned int size_t;
-
-#define NULL ((void *)0)
+#include "stddef.h"
 
 void *memset(void *ptr, int c, size_t size) {
     unsigned char *b = ptr;

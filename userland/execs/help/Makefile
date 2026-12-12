@@ -1,2 +1,2 @@
 TARGET := help
--include ../../common.mk
+-include ../../exec.mk

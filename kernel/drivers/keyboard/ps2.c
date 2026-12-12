@@ -128,6 +128,8 @@ char keyboard_upper_to_lower(char c) {
         return '9';
     if (c == '=')
         return '0';
+
+    return c;
 }
 
 uint8_t ps2_keyboard_scancode_to_char(uint8_t scancode) {

@@ -1,2 +1,2 @@
 TARGET := sysinfo
--include ../../common.mk
+-include ../../exec.mk

@@ -1,28 +1,66 @@
-FILES=./output/create.o ./output/remove.o ./output/list.o ./output/read.o ./output/mkdir.o
-INCLUDES= -I../../libs/stdlib/src -I./src
-LIBS=../../libs/stdlib/stdlib.elf
-FLAGS= -g -ffreestanding -falign-jumps -falign-functions -falign-labels -falign-loops -fstrength-reduce -fomit-frame-pointer -finline-functions  -fno-builtin -Werror -Wno-error=div-by-zero -Wno-unused-label -Wno-cpp -Wno-unused-parameter -nostdlib -nostartfiles -nodefaultlibs -Wall -O0 -Iinc
+TARGET := x86_64-freestanding
 
-all: mkdir ${FILES}
-	x86_64-elf-gcc -g -T ./link.ld -o ./output/crt.elf -ffreestanding -O0 -nostdlib -fpic -g ./output/create.o $(LIBS)
-	x86_64-elf-gcc -g -T ./link.ld -o ./output/rm.elf -ffreestanding -O0 -nostdlib -fpic -g ./output/remove.o $(LIBS)
-	x86_64-elf-gcc -g -T ./link.ld -o ./output/list.elf -ffreestanding -O0 -nostdlib -fpic -g ./output/list.o $(LIBS)
-	x86_64-elf-gcc -g -T ./link.ld -o ./output/read.elf -ffreestanding -O0 -nostdlib -fpic -g ./output/read.o $(LIBS)
-	x86_64-elf-gcc -g -T ./link.ld -o ./output/mkdir.elf -ffreestanding -O0 -nostdlib -fpic -g ./output/mkdir.o $(LIBS)
+USERLAND_ROOT := ../..
+STDLIB_DIR := $(USERLAND_ROOT)/libs/stdlib
+LIBS := $(STDLIB_DIR)/output/stdlib.o
 
-./output/create.o: ./src/create.c
-	x86_64-elf-gcc ${INCLUDES} -I./$(FLAGS) -c ./src/create.c -o ./output/create.o
-./output/remove.o: ./src/remove.c
-	x86_64-elf-gcc ${INCLUDES} -I./$(FLAGS) -c ./src/remove.c -o ./output/remove.o
-./output/list.o: ./src/list.c
-	x86_64-elf-gcc ${INCLUDES} -I./$(FLAGS) -c ./src/list.c -o ./output/list.o
-./output/read.o: ./src/read.c
-	x86_64-elf-gcc ${INCLUDES} -I./$(FLAGS) -c ./src/read.c -o ./output/read.o
-./output/mkdir.o: ./src/mkdir.c
-	x86_64-elf-gcc ${INCLUDES} -I./$(FLAGS) -c ./src/mkdir.c -o ./output/mkdir.o
+ZIG ?= zig
 
-mkdir:
-	mkdir -p output
+CC := $(ZIG) cc -target $(TARGET)
+CFLAGS := -g -ffreestanding -falign-jumps -falign-functions -falign-labels -fno-sanitize=undefined \
+	-falign-loops -fstrength-reduce -fomit-frame-pointer -finline-functions -fno-builtin \
+	-nostdlib -nostartfiles -nodefaultlibs -mgeneral-regs-only -fno-pic -fno-pie -fno-stack-protector \
+	-w -Iinc
+
+LLD ?= ld.lld
+LDFLAGS := -m elf_x86_64 -z max-page-size=0x1000
+
+OUT := output
+INCLUDES := -I ../../libs/stdlib/src -I ./src -Iinc
+
+ELFS := $(OUT)/crt.elf \
+	$(OUT)/rm.elf \
+	$(OUT)/list.elf \
+	$(OUT)/read.elf \
+	$(OUT)/mkdir.elf
+
+ifeq ($(V),1)
+Q :=
+else
+Q := @
+endif
+
+.PHONY: all clean
+
+all: $(ELFS)
+
+$(OUT):
+	@mkdir -p $@
+
+$(OUT)/%.o: src/%.c | $(OUT)
+	@echo "  CC    $<"
+	$(Q)$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
+
+$(OUT)/crt.elf: output/create.o $(LIBS) link.ld
+	@echo "  LD    $@"
+	$(Q)$(LLD) $(LDFLAGS) -T link.ld -o $@ $< $(LIBS)
+
+$(OUT)/rm.elf: output/remove.o $(LIBS) link.ld
+	@echo "  LD    $@"
+	$(Q)$(LLD) $(LDFLAGS) -T link.ld -o $@ $< $(LIBS)
+
+$(OUT)/list.elf: output/list.o $(LIBS) link.ld
+	@echo "  LD    $@"
+	$(Q)$(LLD) $(LDFLAGS) -T link.ld -o $@ $< $(LIBS)
+
+$(OUT)/read.elf: output/read.o $(LIBS) link.ld
+	@echo "  LD    $@"
+	$(Q)$(LLD) $(LDFLAGS) -T link.ld -o $@ $< $(LIBS)
+
+$(OUT)/mkdir.elf: output/mkdir.o $(LIBS) link.ld
+	@echo "  LD    $@"
+	$(Q)$(LLD) $(LDFLAGS) -T link.ld -o $@ $< $(LIBS)
+
 
 clean:
-	rm -rf ./output/*
+	rm -rf $(OUT)

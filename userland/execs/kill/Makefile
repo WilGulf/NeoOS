@@ -1,2 +1,2 @@
 TARGET := kill
--include ../../common.mk
+-include ../../exec.mk

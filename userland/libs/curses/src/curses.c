@@ -1,10 +1,10 @@
 #include "curses.h"
 #include "format.h"
 
-#include "stdlib.h"
-#include "stdio.h"
-#include "memory.h"
-#include "stdbool.h"
+#include <stdlib.h>
+#include <stdio.h>
+#include <memory.h>
+#include <stdbool.h>
 
 #include <stdarg.h>
 
@@ -242,6 +242,8 @@ int putvb(int vbuffer, char c) {
     if (vbuffer_positions[vbuffer] >= MAX) {
         vbscroll(vbuffer);
     }
+
+    return 0;
 }
 
 int printvb(int vbuffer, char *fmt, ...) {

@@ -1,2 +1,2 @@
 TARGET := launch
-include ../common.mk
+include ../exec.mk

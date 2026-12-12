@@ -1,2 +1,2 @@
 TARGET := running
--include ../../common.mk
+-include ../../exec.mk

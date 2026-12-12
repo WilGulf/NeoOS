@@ -1,2 +1,2 @@
 TARGET := uptime
--include ../../common.mk
+-include ../../exec.mk

@@ -1,3 +1,5 @@
+bits 64
+
 extern c_start
 
 section .text

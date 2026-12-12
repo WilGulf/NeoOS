@@ -1,2 +1,2 @@
 TARGET := pwd
--include ../../common.mk
+-include ../../exec.mk

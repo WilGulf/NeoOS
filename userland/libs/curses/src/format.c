@@ -1,7 +1,7 @@
 #include "format.h"
 
-#include "string.h"
-#include "stdio.h"
+#include <string.h>
+#include <stdio.h>
 
 #include <stdarg.h>
 

@@ -90,7 +90,7 @@ int main(int argc, char **argv) {
 
     printf("login: ");
 
-    char name[32];
+    char name[32] = "";
     int name_i = 0;
 
     int c;
@@ -99,10 +99,12 @@ int main(int argc, char **argv) {
         
         if (c) {
             if (c == '\n') {
+                name[name_i] = '\0';
+
                 struct user *curr = first_user;
                 while (curr) {
                     if (strcmp(curr->name, name) == 0) {
-                        struct process_credentials credentials;
+                        struct process_credentials credentials = {0};
                         credentials.privilege = 3;
                         credentials.uid = curr->uid;
                         credentials.gid = curr->gid;

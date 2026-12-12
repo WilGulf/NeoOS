@@ -1,5 +1,6 @@
 #include "string.h"
 #include "stddef.h"
+#include "stdbool.h"
 #include "memory.h"
 
 char *strcpy(char *dest, const char *src) {

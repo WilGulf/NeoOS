@@ -1,6 +1,8 @@
 #ifndef CURSES_H
 #define CURSES_H
 
+#include <stdbool.h>
+
 #define COLOR_BLACK 30
 #define COLOR_RED 31
 #define COLOR_GREEN 32

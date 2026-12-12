@@ -27,7 +27,7 @@ struct multiheap_single_heap *multiheap_get_last_heap(struct multiheap *multihea
     return current;
 }
 
-static bool multiheap_heap_allows_paging(struct multiheap_single_heap *heap) {
+static kbool multiheap_heap_allows_paging(struct multiheap_single_heap *heap) {
     return heap->flags & MULTIHEAP_HEAP_FLAG_DEFRAGMENT_WITH_PAGING;
 }
 
@@ -58,7 +58,7 @@ struct multiheap_single_heap *multiheap_get_heap_for_address(struct multiheap *m
     return NULL;
 }
 
-bool multiheap_is_address_virtual(struct multiheap *multiheap, void *addr) {
+kbool multiheap_is_address_virtual(struct multiheap *multiheap, void *addr) {
     return addr >= multiheap->max_end_data_addr;
 }
 
@@ -119,11 +119,11 @@ size_t multiheap_allocation_byte_count(struct multiheap *multiheap, void *ptr) {
     return multiheap_allocation_block_count(multiheap, ptr) * HEAP_BLOCK_SIZE;
 }
 
-bool multiheap_is_ready(struct multiheap *multiheap) {
+kbool multiheap_is_ready(struct multiheap *multiheap) {
     return multiheap->flags & MULTIHEAP_FLAG_IS_READY;
 }
 
-bool multiheap_can_add_heap(struct multiheap *multiheap) {
+kbool multiheap_can_add_heap(struct multiheap *multiheap) {
     return !multiheap_is_ready(multiheap);
 } 
 

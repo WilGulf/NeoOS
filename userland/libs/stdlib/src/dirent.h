@@ -1,7 +1,7 @@
 #ifndef DIRENT_H
 #define DIRENT_H
 
-#include <stdint.h>
+#include "stdint.h"
 
 typedef unsigned int DIRENT_TYPE;
 enum {
