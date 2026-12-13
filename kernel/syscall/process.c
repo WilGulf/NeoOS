@@ -301,3 +301,7 @@ void *isr80h_command30_cwd(struct interrupt_frame *frame) {
     kernel_page();
     return 0;
 }
+
+void *isr80h_command43_geteuid(struct interrupt_frame *frame) {
+    return (void *)task_current()->process->uid;
+}

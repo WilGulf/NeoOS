@@ -24,9 +24,9 @@ enum {
     FUNCTION_TYPE_STREAM,
 };
 
-#define RAMFS_FLAG_R 0b001
+#define RAMFS_FLAG_R 0b100
 #define RAMFS_FLAG_W 0b010
-#define RAMFS_FLAG_X 0b100
+#define RAMFS_FLAG_X 0b001
 
 typedef void (*FUNCTION_RAMFILE_REMOVE)(void *private);
 typedef int (*FUNCTION_RAMFILE_OPEN)(void *private);

@@ -21,6 +21,10 @@
 #ifndef FILE_H
 #define FILE_H
 
+#define S_IFMT 0170000
+#define S_IFDIR 0040000
+#define S_IFREG 0100000
+
 #include "path_parser.h"
 #include "../../include/stdint.h"
 

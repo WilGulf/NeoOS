@@ -1,2 +1,3 @@
-TARGET := help
+TARGET := nvm
+
 -include ../../exec.mk

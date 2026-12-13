@@ -24,14 +24,14 @@ kbool can_read(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, str
     uint8_t other = file_mode & 7;
 
     if (file_owner == process->uid) {
-        return (owner & 0b1);
+        return (owner & 0b100) != 0;
     }
 
     if (file_group == process->gid) {
-        return (group & 0b1);
+        return (group & 0b100) != 0;
     }
 
-    return (other & 0b1);
+    return (other & 0b100) != 0;
 }
 
 kbool can_write(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, struct process *process) {
@@ -44,14 +44,14 @@ kbool can_write(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, st
     uint8_t other = file_mode & 7;
 
     if (file_owner == process->uid) {
-        return (owner & 0b10);
+        return (owner & 0b010) != 0;
     }
 
     if (file_group == process->gid) {
-        return (group & 0b10);
+        return (group & 0b010) != 0;
     }
 
-    return (other & 0b10);
+    return (other & 0b010) != 0;
 }
 
 kbool can_execute(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, struct process *process) {
@@ -64,14 +64,14 @@ kbool can_execute(uint16_t file_mode, uint32_t file_owner, uint32_t file_group, 
     uint8_t other = file_mode & 7;
 
     if (file_owner == process->uid) {
-        return (owner & 0b100);
+        return (owner & 0b001) != 0;
     }
 
     if (file_group == process->gid) {
-        return (group & 0b100);
+        return (group & 0b001) != 0;
     }
 
-    return (other & 0b100);
+    return (other & 0b001) != 0;
 }
 
 void *isr80h_command18_open(struct interrupt_frame *frame) {
@@ -246,6 +246,13 @@ void *isr80h_command28_readdir(struct interrupt_frame *frame) {
     void *out = task_get_stack_item(task_current(), 1);
 
     struct dirent dirent = readdir(fd, task_current()->process->process_file_descriptors);
+    if (dirent.type == DIRENT_TYPE_INVALID) {
+        return (void *)1;
+    }
+    if (!dirent.name[0]) {
+        return (void *)2;
+    }
+    
     task_page();
     memcpy(out, &dirent, sizeof(dirent));
     kernel_page();
@@ -435,4 +442,28 @@ void *isr80h_command37_addfd(struct interrupt_frame *frame) {
     int res = addfd(fd, task_current()->process->process_file_descriptors);
 
     return (void *)res;
+}
+
+void *isr80h_command44_lstat(struct interrupt_frame *frame) {
+    check_process_promise(task_current()->process, PROMISE_FS);
+    
+    void *user_space_path_buffer = task_get_stack_item(task_current(), 0);
+    char raw_filename[MAX_PATH];
+    copy_string_from_task(task_current(), user_space_path_buffer, raw_filename, sizeof(raw_filename));
+
+    char filename[MAX_PATH];
+    if (get_full_path(task_current()->process->cwd, raw_filename, filename, sizeof(filename)) < 0) {
+        return NULL;
+    }
+    
+    struct file_stat stat;
+    if (vstat(filename, &stat) < 0) {
+        return (void *)-1;
+    }
+
+    void *out = task_get_stack_item(task_current(), 1);
+    task_page();
+    memcpy(out, &stat, sizeof(stat));
+    kernel_page();
+    return (void *)0;
 }

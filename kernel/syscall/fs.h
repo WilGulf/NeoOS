@@ -26,4 +26,6 @@ void *isr80h_command33_setpriv(struct interrupt_frame *frame);
 void *isr80h_command34_setprom(struct interrupt_frame *frame);
 void *isr80h_command37_addfd(struct interrupt_frame *frame);
 
+void *isr80h_command44_lstat(struct interrupt_frame *frame);
+
 #endif

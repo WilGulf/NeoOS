@@ -26,5 +26,6 @@ void *isr80h_command16_get_processes(struct interrupt_frame *frame);
 void *isr80h_command17_terminate_process(struct interrupt_frame *frame);
 void *isr80h_command29_chwd(struct interrupt_frame *frame);
 void *isr80h_command30_cwd(struct interrupt_frame *frame);
+void *isr80h_command43_geteuid(struct interrupt_frame *frame);
 
 #endif

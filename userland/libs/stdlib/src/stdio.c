@@ -1,5 +1,6 @@
 #include "stdio.h"
 
+#include "sys/stat.h"
 #include "stdarg.h"
 #include "string.h"
 #include "memory.h"
@@ -7,13 +8,18 @@
 extern int open(const char *filename, const char *mode);
 extern void close(int fd);
 extern int read(void *buffer, size_t size, size_t count, int fd);
-extern int stat(int fd, struct file_stat *stat_out);
+extern int stat(int fd, struct stat *stat_out);
 extern size_t write(const void *in, size_t size, size_t nmemb, int fd);
 extern int seek(int fd, int offset, FILE_SEEK_MODE whence);
 extern int setpriv(const char *filename, const char *privilege);
 extern int setprom(const char *filename, uint64_t promises);
 
 extern void print(const char *msg);
+
+int puts(const char *s) {
+    print(s);
+    return 0;
+}
 
 void prntnum(unsigned long n, int base, char sign, char *outbuf);
 
@@ -98,9 +104,15 @@ int snprintf(char *out, size_t len, char *fmt, ...) {
     vsprintf(message, fmt, args);
     va_end(args);
 
-    memcpy(out, message, len);
+    size_t written = strlen(message);
 
-    return 0;
+    if (len > 0) {
+        size_t to_copy = (written < len - 1) ? written : len - 1;
+        memcpy(out, message, to_copy);
+        out[to_copy] = '\0';
+    }
+
+    return (int)written;
 }
 
 int printf(const char *fmt, ...) {
@@ -196,8 +208,8 @@ int fread(void *buffer, size_t size, size_t count, int fd) {
     return read(buffer, size, count, fd);
 }
 
-int fstat(int fd, struct file_stat *stat_out) {
-    return stat(fd, stat_out);
+int fstat(int fd, struct stat *buf) {
+    return stat(fd, buf);
 }
 
 size_t fwrite(const void *in, size_t size, size_t nmemb, int fd) {

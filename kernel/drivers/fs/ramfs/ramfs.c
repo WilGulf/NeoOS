@@ -77,6 +77,30 @@ struct filesystem *ramfs_init() {
     return &ramfs;
 }
 
+static uint16_t get_mode_from_file(struct ramfs_file *file) {
+    uint16_t mode = 0;
+
+    if (file->type == RAMFILE_TYPE_DIR) {
+        mode |= S_IFDIR;
+    } else {
+        mode |= S_IFREG;
+    }
+
+    if (file->permissions_owner & RAMFS_FLAG_R) mode |= 0400;
+    if (file->permissions_owner & RAMFS_FLAG_W) mode |= 0200;
+    if (file->permissions_owner & RAMFS_FLAG_X) mode |= 0100;
+
+    if (file->permissions_group & RAMFS_FLAG_R) mode |= 0040;
+    if (file->permissions_group & RAMFS_FLAG_W) mode |= 0020;
+    if (file->permissions_group & RAMFS_FLAG_X) mode |= 0010;
+
+    if (file->permissions_other & RAMFS_FLAG_R) mode |= 0004;
+    if (file->permissions_other & RAMFS_FLAG_W) mode |= 0002;
+    if (file->permissions_other & RAMFS_FLAG_X) mode |= 0001;
+
+    return mode;
+}
+
 struct ramfs_file *ramfs_create_file(struct path_part *path) {
     kbool changed = false;
 
@@ -128,7 +152,7 @@ struct ramfs_file *ramfs_create_file(struct path_part *path) {
     return current;
 }
 
-struct ramfs_file *ramfs_lookup(struct path_part *path) {
+static struct ramfs_file *ramfs_lookup(struct path_part *path) {
     if (!path || !path->part) {
         return ramfs_root;
     }
@@ -155,7 +179,7 @@ struct ramfs_file *ramfs_lookup(struct path_part *path) {
     return current;
 }
 
-struct ramfs_file *ramfs_lookup_parent(struct path_part *path) {
+static struct ramfs_file *ramfs_lookup_parent(struct path_part *path) {
     struct ramfs_file *parent = NULL;
     struct ramfs_file *current = ramfs_root;
 
@@ -181,7 +205,7 @@ struct ramfs_file *ramfs_lookup_parent(struct path_part *path) {
     return parent;
 }
 
-int ramfs_remove_file(struct ramfs_file *file) {
+static int ramfs_remove_file(struct ramfs_file *file) {
     if (!file) {
         return -ERROR_INVALID_ARG;
     }
@@ -489,11 +513,11 @@ int ramfs_stat(struct disk *disk, void *descriptor, struct file_stat *stat) {
         return -ERROR_IO;
     }
 
-    uint16_t permissions = ((uint16_t)file->permissions_owner << 8) | ((uint16_t)file->permissions_group << 4) | (uint16_t)file->permissions_other;
+    uint16_t mode = get_mode_from_file(file);
 
     stat->uid = file->owner_uid;
     stat->gid = file->owner_gid;
-    stat->mode = permissions;
+    stat->mode = mode;
     stat->size = file->size;
 
     return ALL_OK;
@@ -507,11 +531,11 @@ int ramfs_vstat(struct disk *disk, struct path_part *path, struct file_stat *sta
         return -ERROR_IO;
     }
 
-    uint16_t permissions = ((uint16_t)file->permissions_owner << 8) | ((uint16_t)file->permissions_group << 4) | (uint16_t)file->permissions_other;
+    uint16_t mode = get_mode_from_file(file);
 
     stat->uid = file->owner_uid;
     stat->gid = file->owner_gid;
-    stat->mode = permissions;
+    stat->mode = mode;
     stat->size = file->size;
 
     return ALL_OK;

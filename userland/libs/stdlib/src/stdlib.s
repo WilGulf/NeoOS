@@ -309,3 +309,20 @@ server:
     int 0x80
     add rsp, 16
     ret
+
+global geteuid:function
+geteuid:
+    push qword rdi
+    mov rax, 43
+    int 0x80
+    add rsp, 8
+    ret
+
+global lstat:function
+lstat:
+    push qword rsi
+    push qword rdi
+    mov rax, 44
+    int 0x80
+    add rsp, 16
+    ret

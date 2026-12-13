@@ -8,15 +8,6 @@
 
 #define MAX_PATH 108
 
-struct file_stat {
-    uint32_t uid;
-    uint32_t gid;
-
-    uint16_t mode;
-
-    uint64_t size;
-};
-
 typedef unsigned int FILE_SEEK_MODE;
 enum {
     SEEK_SET,
@@ -32,14 +23,15 @@ int snprintf(char *out, size_t len, char *fmt, ...);
 int sprintf(char *out, char *fmt, ...);
 int vsprintf(char *out, const char *fmt, va_list arg_ptr);
 
-void putchar(char c);
+int putchar(char c);
+int puts(const char *s);
+
 int getkey();
 void clear();
 
 int fopen(const char *filename, const char *mode);
 void fclose(int fd);
 int fread(void *buffer, size_t size, size_t count, int fd);
-int fstat(int fd, struct file_stat *stat_out);
 size_t fwrite(const void *in, size_t size, size_t nmemb, int fd);
 int remove(const char *filename);
 int create(const char *filename);

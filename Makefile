@@ -66,22 +66,19 @@ ESP_OFFSET := 1048576
 FS_OFFSET := 17825792
 FS_ARGS := --disk $(DISK) --offset $(FS_OFFSET)
 
-USERLAND_DIRS := libs/stdlib libs/curses launch \
+USERLAND_DIRS := libs/stdlib libs/curses launcher \
 	execs/login \
 	execs/sh \
 	execs/fetch \
-	execs/echo \
-	execs/sysinfo \
-	execs/running \
-	execs/kill \
-	execs/uptime \
-	execs/help \
-	execs/pwd \
 	execs/fileutils \
+	execs/procutils \
+	execs/shellutils \
 	execs/fbtest
 
-SIMPLE_EXECS := sh fetch echo sysinfo running kill uptime help pwd fbtest login
+SIMPLE_EXECS := sh fetch fbtest login
 FILEUTILS := read rm crt list mkdir
+PROCUTILS := kill running
+SHELLUTILS := echo pwd sysinfo uptime whoami
 
 define fs_put
 	$(Q)$(FSCOPY) $(FS_ARGS) --if=$(1) --trgt=$(2) --flags $(3) --priv $(4)
@@ -174,13 +171,15 @@ $(DISK): $(MKFS) $(FSCOPY) $(FSMKDIR) $(OUT)/BOOTX64.EFI $(OUT)/kernel.bin userl
 	$(call fs_mkdir,sys,r--r--r--,313)
 	$(call fs_mkdir,sys/services,r--r--r--,311)
 	$(call fs_mkdir,execs,r--r--r--,313)
+	$(call fs_mkdir,users,r--r--r--,313)
 	
 	$(call fs_put,userland/services/login,sys/services/login,rw-rw-rw-,311)
 	$(call fs_put,$(OUT)/kernel.bin,boot/kernel.bin,rwxr--r--,000)
 	$(call fs_put,userland/configs/boot.cfg,sysro/boot.cfg,rw-r--r--,000)
 	$(call fs_put,userland/configs/nebulo.cfg,boot/nebulo/nebulo.cfg,rw-r--r--,000)
-	$(call fs_put,userland/configs/password,sys/password,rw-------,111)
-	$(call fs_put,userland/launch/output/launch.elf,sysro/launch,rwxr--r--,000)
+	$(call fs_put,userland/configs/password,sys/password,rw-r--r--,311)
+	$(call fs_put,userland/configs/group,sys/group,rw-r--r--,311)
+	$(call fs_put,userland/launcher/output/launcher.elf,sysro/launcher,rwxr--r--,000)
 
 	$(Q)for e in $(SIMPLE_EXECS); do \
 		$(FSCOPY) $(FS_ARGS) --if=userland/execs/$$e/output/$$e.elf --trgt=execs/$$e --flags rwxr-xr-x --priv 113 || exit 1; \
@@ -188,6 +187,14 @@ $(DISK): $(MKFS) $(FSCOPY) $(FSMKDIR) $(OUT)/BOOTX64.EFI $(OUT)/kernel.bin userl
 
 	$(Q)for e in $(FILEUTILS); do \
 		$(FSCOPY) $(FS_ARGS) --if=userland/execs/fileutils/output/$$e.elf --trgt=execs/$$e --flags rwxr-xr-x --priv 113 || exit 1; \
+	done
+
+	$(Q)for e in $(PROCUTILS); do \
+		$(FSCOPY) $(FS_ARGS) --if=userland/execs/procutils/output/$$e.elf --trgt=execs/$$e --flags rwxr-xr-x --priv 113 || exit 1; \
+	done
+
+	$(Q)for e in $(SHELLUTILS); do \
+		$(FSCOPY) $(FS_ARGS) --if=userland/execs/shellutils/output/$$e.elf --trgt=execs/$$e --flags rwxr-xr-x --priv 113 || exit 1; \
 	done
 
 kernel_clean:

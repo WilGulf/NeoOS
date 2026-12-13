@@ -12,11 +12,11 @@ enum {
 };
 
 struct dirent {
-    DIRENT_TYPE type;
-    char name[8];
+    DIRENT_TYPE d_type;
+    char *d_name;
 };
 
-struct dirent readdir(int fd);
+struct dirent *readdir(int fd);
 int mkdir(const char *path);
 
 #endif

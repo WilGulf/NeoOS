@@ -53,4 +53,6 @@ void isr80h_register_commands() {
     isr80h_register_command(SYSTEM_COMMAND40_ACCEPT, isr80h_command40_accept);
     isr80h_register_command(SYSTEM_COMMAND41_CONNECT, isr80h_command41_connect);
     isr80h_register_command(SYSTEM_COMMAND42_SERVER, isr80h_command42_server);
+    isr80h_register_command(SYSTEM_COMMAND43_GETEUID, isr80h_command43_geteuid);
+    isr80h_register_command(SYSTEM_COMMAND44_LSTAT, isr80h_command44_lstat);
 }

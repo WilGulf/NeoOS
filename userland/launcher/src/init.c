@@ -36,7 +36,7 @@ int logf(const char *fmt, ...) {
 int main(int argc, char **argv) {
     logf("BOOTING\n");
 
-    chmod("@:/", 0111);
+    chmod("@:/", 0444);
     fsetpriv("@:/", "311");
 
     drop_privilege(1);
@@ -48,15 +48,19 @@ int main(int argc, char **argv) {
         logf("Failed to open service list\n");
     }
 
-    struct dirent dirent = readdir(services);
-    while (dirent.type) {
+    struct dirent *entry = readdir(services);
+    if (!entry) {
+        logf("No services\n");
+    }
+
+    while (entry) {
         char full_path[MAX_PATH];
-        snprintf(full_path, sizeof(full_path), "%s/%s", services_path, dirent.name);
+        snprintf(full_path, sizeof(full_path), "%s/%s", services_path, entry->d_name);
 
         int service = fopen(full_path, "r");
         if (!service) {
             logf("Failed to open %s\n", full_path);
-            dirent = readdir(services);
+            entry = readdir(services);
             continue;
         }
 
@@ -67,7 +71,7 @@ int main(int argc, char **argv) {
             }
         }
         
-        dirent = readdir(services);
+        entry = readdir(services);
     }
 
     while (1) {}

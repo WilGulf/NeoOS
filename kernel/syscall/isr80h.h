@@ -45,6 +45,8 @@ enum SystemCommands {
     SYSTEM_COMMAND40_ACCEPT,
     SYSTEM_COMMAND41_CONNECT,
     SYSTEM_COMMAND42_SERVER,
+    SYSTEM_COMMAND43_GETEUID,
+    SYSTEM_COMMAND44_LSTAT,
 };
 
 void isr80h_register_commands(); 

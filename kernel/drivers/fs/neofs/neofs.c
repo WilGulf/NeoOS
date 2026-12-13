@@ -61,9 +61,9 @@ struct block {
 #define BLOCK_STATUS_FREE 0x00
 #define BLOCK_STATUS_USED 0x01
 
-#define FLAG_R 0b00000001
+#define FLAG_X 0b00000001
 #define FLAG_W 0b00000010
-#define FLAG_X 0b00000100
+#define FLAG_R 0b00000100
 #define FLAG_4 0b00001000
 #define FLAG_5 0b00010000
 #define FLAG_6 0b00100000
@@ -139,6 +139,30 @@ int write_file(uint64_t file_meta_block_n, void *in, uint64_t total, struct disk
 struct filesystem *neofs_init() {
     strcpy(neofs.name, "NEOFS");
     return &neofs;
+}
+
+static uint16_t get_mode_from_meta(struct meta_block *meta) {
+    uint16_t mode = 0;
+
+    if (meta->is_dir) {
+        mode |= S_IFDIR;
+    } else {
+        mode |= S_IFREG;
+    }
+
+    if (meta->permissions_owner & FLAG_R) mode |= 0400;
+    if (meta->permissions_owner & FLAG_W) mode |= 0200;
+    if (meta->permissions_owner & FLAG_X) mode |= 0100;
+
+    if (meta->permissions_group & FLAG_R) mode |= 0040;
+    if (meta->permissions_group & FLAG_W) mode |= 0020;
+    if (meta->permissions_group & FLAG_X) mode |= 0010;
+
+    if (meta->permissions_other & FLAG_R) mode |= 0004;
+    if (meta->permissions_other & FLAG_W) mode |= 0002;
+    if (meta->permissions_other & FLAG_X) mode |= 0001;
+
+    return mode;
 }
 
 static void neofs_init_private(struct disk *disk, struct neofs_private *private) {
@@ -936,11 +960,11 @@ int neofs_stat(struct disk *disk, void *private, struct file_stat *stat) {
     if (get_meta_block(desc->meta_block, &meta_block, disk) < 0)
         return -1;
 
-    uint16_t permissions = ((uint16_t)meta_block.permissions_owner << 8) | ((uint16_t)meta_block.permissions_group << 4) | (uint16_t)meta_block.permissions_other;
+    uint16_t mode = get_mode_from_meta(&meta_block);
 
     stat->uid = meta_block.owner_uid;
     stat->gid = meta_block.owner_gid;
-    stat->mode = permissions;
+    stat->mode = mode;
     stat->size = meta_block.size;
 
     return 0;
@@ -956,11 +980,11 @@ int neofs_vstat(struct disk *disk, struct path_part *path, struct file_stat *sta
     if (get_meta_block(meta_block_n, &meta_block, disk) < 0)
         return -1;
 
-    uint16_t permissions = ((uint16_t)meta_block.permissions_owner << 8) | ((uint16_t)meta_block.permissions_group << 4) | (uint16_t)meta_block.permissions_other;
+    uint16_t mode = get_mode_from_meta(&meta_block);
 
     stat->uid = meta_block.owner_uid;
     stat->gid = meta_block.owner_gid;
-    stat->mode = permissions;
+    stat->mode = mode;
     stat->size = meta_block.size;
 
     return 0;
