@@ -3,7 +3,7 @@
 #include "memory.h"
 
 struct sys_dirent {
-    DIRENT_TYPE type;
+    int type;
     char name[8];
 };
 

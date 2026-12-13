@@ -3,16 +3,14 @@
 
 #include "stdint.h"
 
-typedef unsigned int DIRENT_TYPE;
 enum {
     DIRENT_TYPE_INVALID,
-    DIRENT_TYPE_FILE,
+    DIRENT_TYPE_REG,
     DIRENT_TYPE_DIR,
-    DIRENT_TYPE_EXEC,
 };
 
 struct dirent {
-    DIRENT_TYPE d_type;
+    int d_type;
     char *d_name;
 };
 

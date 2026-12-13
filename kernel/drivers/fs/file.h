@@ -53,12 +53,10 @@ enum {
     FILE_TYPE_DIR,
 };
 
-typedef unsigned int DIRENT_TYPE;
 enum {
     DIRENT_TYPE_INVALID,
-    DIRENT_TYPE_FILE,
+    DIRENT_TYPE_REG,
     DIRENT_TYPE_DIR,
-    DIRENT_TYPE_EXEC,
 };
 
 enum {
@@ -77,7 +75,7 @@ struct file_stat {
 };
 
 struct dirent {
-    DIRENT_TYPE type;
+    int type;
     char name[8];
 };
 

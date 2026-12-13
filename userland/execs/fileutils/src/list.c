@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <dirent.h>
 #include <getopt.h>
+#include <string.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <pwd.h>
@@ -48,29 +49,34 @@ void size_string(uint64_t size, char *str, size_t max) {
     snprintf(str, max, "%d %s", (int)bytes, suffix[i]);
 }
 
-void print_long(const char *dir, const char *name, bool human_readable) {
-    char fullpath[MAX_PATH];
-    snprintf(fullpath, sizeof(fullpath), "%s/%s", dir, name);
-
-    struct stat st;
-    if (lstat(fullpath, &st) != 0) {
-        return;
-    }
-
+void print_long(const char *name, struct stat *st, bool human_readable, bool is_dir) {
     char modes[11];
-    mode_string(st.st_mode, modes);
+    mode_string(st->st_mode, modes);
 
-    struct passwd *pw = getpwuid(st.st_uid);
-    struct group *gr = getgrgid(st.st_gid);
+    struct passwd *pw = getpwuid(st->st_uid);
+    struct group *gr = getgrgid(st->st_gid);
     const char *user = pw ? pw->pw_name : "?";
     const char *group = gr ? gr->gr_name : "?";
 
     if (human_readable) {
         char size[12];
-        size_string(st.st_size, size, sizeof(size));
-        printf("%s %s %s %s %s\n", modes, user, group, size, name);
+        size_string(st->st_size, size, sizeof(size));
+
+        if (is_dir) {
+            printf("%s %s %s %s \033[34m%s\033[0m\n", modes, user, group, size, name);
+        } else if (strchr(modes, 'x')) {
+            printf("%s %s %s %s \033[34m%s\033[0m\n", modes, user, group, size, name);
+        } else {
+            printf("%s %s %s %s %s\n", modes, user, group, size, name);
+        }
     } else {
-        printf("%s %s %s %d %s\n", modes, user, group, st.st_size, name);
+        if (is_dir) {
+            printf("%s %s %s %d \033[34m%s\033[0m\n", modes, user, group, st->st_size, name);
+        } else if (strchr(modes, 'x')) {
+            printf("%s %s %s %d \033[32m%s\033[0m\n", modes, user, group, st->st_size, name);
+        } else {
+            printf("%s %s %s %d %s\n", modes, user, group, st->st_size, name);
+        }
     }
 }
 
@@ -100,6 +106,7 @@ int main(int argc, char **argv) {
                 return 1;
         }
     }
+
     const char *path = (optind < argc) ? argv[optind] : ".";
 
     int dir = fopen(path, "r");
@@ -114,10 +121,28 @@ int main(int argc, char **argv) {
             continue;
         }
 
+        char fullpath[MAX_PATH];
+        snprintf(fullpath, sizeof(fullpath), "%s/%s", path, entry->d_name);
+
+        struct stat st;
+        if (lstat(fullpath, &st) != 0) {
+            continue;
+        }
+
         if (long_format) {
-            print_long(path, entry->d_name, human_readable);
+            print_long(entry->d_name, &st, human_readable, (entry->d_type == DIRENT_TYPE_DIR));
         } else {
-            printf("%s\n", entry->d_name);
+            if (entry->d_type == DIRENT_TYPE_DIR) {
+                printf("\033[34m%s\033[0m\n", entry->d_name);
+            } else if (
+                st.st_mode & S_IXUSR ||
+                st.st_mode & S_IXGRP ||
+                st.st_mode & S_IXOTH
+            ) {
+                printf("\033[32m%s\033[0m\n", entry->d_name);
+            } else {
+                printf("%s\n", entry->d_name);
+            }
         }
     }
 

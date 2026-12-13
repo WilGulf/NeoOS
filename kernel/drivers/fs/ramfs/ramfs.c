@@ -727,7 +727,7 @@ struct dirent ramfs_readdir(struct disk *disk, void *private) {
     if (current->type == RAMFILE_TYPE_DIR) {
         dirent.type = DIRENT_TYPE_DIR;
     } else {
-        dirent.type = DIRENT_TYPE_FILE;
+        dirent.type = DIRENT_TYPE_REG;
     }
 
     desc->pos++;

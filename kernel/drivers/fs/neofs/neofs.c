@@ -1174,11 +1174,7 @@ struct dirent neofs_readdir(struct disk *disk, void *private) {
     if (child.is_dir) {
         dirent.type = DIRENT_TYPE_DIR;
     } else {
-        if (child.permissions_owner & FLAG_X) {
-            dirent.type = DIRENT_TYPE_EXEC;
-        } else {
-            dirent.type = DIRENT_TYPE_FILE;
-        }
+        dirent.type = DIRENT_TYPE_REG;
     }
 
     desc->pos++;
